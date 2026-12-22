@@ -24,7 +24,8 @@ def test_cyclobutene_W_matches_stored_run(method, alpha, d):
     assert S.curvatures[0] < 0 < S.curvatures[1]
 
 
-TRIC = [("cope", "cope_d3", 1e-1, 3, "surrogate"), ("cope", "cope_d13", 1e-3, 13, "surrogate"),
+TRIC = [("cope", "cope_d3", 1e-1, 3, "surrogate"), ("cope", "cope_d3_decoupled", 1e-1, 3, "confined"),
+        ("cope", "cope_d13", 1e-3, 13, "surrogate"),
         ("cope", "cope_d37", 1e-5, 37, "surrogate"), ("claisen", "claisen_d14", 1e-3, 14, "confined"),
         ("claisen", "claisen_d23", 1e-4, 23, "confined"), ("claisen", "claisen_d31", 1e-5, 31, "confined")]
 
@@ -38,10 +39,8 @@ def test_tric_inputs_match_stored_run(surrogate, run, alpha, d, protocol):
     assert np.abs(S.start - seg.start).max() < 1e-7
     assert np.abs(seg.H0_bohr - initial_hessian_bohr(S.hessian, S.W, S.curvatures, protocol, A2B)).max() < 1e-10
     # every logged gradient lies in span(W)
-    segments = [seg] + ([Segment("cope_d3_earlier")] if run == "cope_d3" else [])
-    for part in segments:
-        for g in part.gradients_bohr:
-            assert np.linalg.norm(g - S.W @ (S.W.T @ g)) < 1e-9 * np.linalg.norm(g)
+    for g in seg.gradients_bohr:
+        assert np.linalg.norm(g - S.W @ (S.W.T @ g)) < 1e-9 * np.linalg.norm(g)
 
 
 def test_dimension_is_the_amplitude_ratio_count():

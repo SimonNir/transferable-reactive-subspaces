@@ -6,8 +6,8 @@ the replay tests (`tests/test_tric_replay.py`).
 
 | Item | Option | Default | Reported runs |
 |---|---|---|---|
-| Optimizer Hessian in the omitted space | `TricSettings.omitted_hessian` | `"confined"` | `"confined"`: Claisen d = 14, 23, 31. `"surrogate"`: Cope d = 3, 13, 37 and both full-dimensional references |
-| Trust-radius cap after gradient convergence | `TricSettings.trust_cap` | `"none"` (stock geomeTRIC) | `"gradient_converged"`: all Cope runs (it changed the trajectory only in Cope d = 3 and the Cope reference). `"none"`: Claisen |
+| Optimizer Hessian in the omitted space | `TricSettings.omitted_hessian` | `"confined"` | `"confined"`: Claisen d = 14, 23, 31. `"surrogate"`: Cope d = 3, 13, 37 and both full-dimensional references. The ESI also repeats Cope d = 3 with `"confined"` |
+| Trust-radius cap after gradient convergence | `TricSettings.trust_cap` | `"none"` (stock geomeTRIC) | `"gradient_converged"`: Cope d = 13, 37 and the Cope reference (it changed the trajectory only in the reference). `"none"`: Cope d = 3 and Claisen |
 | Bohr per Å | `ang_to_bohr` | 1/0.529177210903 | 1.88973 (all) |
 | Geometry check of resumed single points | `StencilEvaluator.resume_check` | `"strict"` | `"off"` |
 | Finite-difference steps | workflow `steps` | `"error_dependent"` | `"fixed"` (0.005 a₀): cyclobutene. `"error_dependent"`: Claisen, Cope |

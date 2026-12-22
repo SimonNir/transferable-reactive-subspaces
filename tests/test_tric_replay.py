@@ -69,7 +69,8 @@ def subspace(name, alpha):
 @pytest.mark.parametrize("name", ["cope_d13", "cope_d37", "cope_d3"])
 def test_cope_trs_runs_replay_exactly(tmp_path, name):
     seg = Segment(name)
-    res, pts, log = run_replay(tmp_path, seg, cope_settings())
+    cap = "none" if name == "cope_d3" else "gradient_converged"
+    res, pts, log = run_replay(tmp_path, seg, cope_settings(trust_cap=cap))
     assert not res.notes and res.converged and seg.converged
     assert max(pts.deviations) < 1e-9
     same_steps(seg.steps(), log)
@@ -93,18 +94,13 @@ def test_claisen_full_replays_up_to_rigid_body_motion(tmp_path):
     same_steps(seg.steps(), log, keys=("trust", "grms", "gmax", "energy"))
 
 
-def test_cope_d3_resumed_points_were_computed_elsewhere(tmp_path):
-    """Iterations 1-6 of the reported Cope d = 3 run reused points of other geometries."""
-    old, new = Segment("cope_d3_earlier"), Segment("cope_d3")
-    assert np.array_equal(old.gradients_bohr, new.gradients_bohr[:7])      # the same stored points
-    S = subspace("cope", 1e-1)
-    H0 = tric.initial_hessian_bohr(S.hessian, S.W, S.curvatures, "confined", A2B)
-    s = cope_settings(trust_cap="none", omitted_hessian="confined", max_iter=6)
-    res, pts, log = run_replay(tmp_path, new, s, grads=old.gradients_bohr, W=S.W, H0=H0, tol=np.inf, n=7)
-    same_steps(old.steps(), log)                             # the earlier segment's protocol
-    computed = read_xyz(tmp_path / "out" / "geometric_opt_optim.xyz")[1] * GEOMETRIC_TO_ENGINE
-    rms = [float(np.sqrt(np.mean((computed[k] - new.frames[k]) ** 2))) for k in range(7)]
-    assert rms[0] < 1e-9 and 1.5e-3 < rms[1] < 2.5e-3 and all(8e-3 < x < 1.1e-2 for x in rms[2:])
+def test_cope_d3_decoupled_replays_exactly(tmp_path):
+    """The d = 3 repeat with the decoupled Hessian (ESI comparison)."""
+    seg = Segment("cope_d3_decoupled")
+    res, pts, log = run_replay(tmp_path, seg, cope_settings(trust_cap="none", omitted_hessian="confined"),
+                               W=subspace("cope", 1e-1).W)
+    assert not res.notes and res.converged and seg.converged and max(pts.deviations) < 1e-9
+    same_steps(seg.steps(), log)
 
 
 def test_cope_full_reused_points_match_claimed_geometries(tmp_path):

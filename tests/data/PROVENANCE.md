@@ -29,14 +29,18 @@ Units: geometries Å, energies Ha, `gradients_bohr` Ha/a0, `*_bohr` Hessians Ha/
 | claisen_full | symbols, frames, energies | 04_reference_optimizations/claisen_full, job 5570440 | 04_reference_optimizations/claisen_full/geometric_run/trajectory_target_energies.xyz | all |
 | claisen_full | H0_bohr | 04_reference_optimizations/claisen_full, job 5570440 | 04_reference_optimizations/claisen_full/geometric_run/initial_hessian_cart_bohr.txt | all |
 | claisen_full | H_final_bohr | 04_reference_optimizations/claisen_full, job 5570440 | 04_reference_optimizations/claisen_full/geometric_run/final_bofill_hessian_cart.txt | all |
-| cope_d3 | gradients_bohr | 03_trs_optimizations/cope_d3, job 6263570 | 03_trs_optimizations/cope_d3/controller_6263570.out | 50–256 |
-| cope_d3 | log_*, converged | 03_trs_optimizations/cope_d3, job 6263570 | 03_trs_optimizations/cope_d3/geometric_run/geometric_opt.log | 998–1148 |
-| cope_d3 | symbols, frames, energies | 03_trs_optimizations/cope_d3, job 6263570 | 03_trs_optimizations/cope_d3/geometric_run/trajectory_target_energies.xyz | all |
-| cope_d3 | H0_bohr | 03_trs_optimizations/cope_d3, job 6263570 | 03_trs_optimizations/cope_d3/geometric_run/initial_hessian_cart_bohr.txt | all |
-| cope_d3 | H_final_bohr | 03_trs_optimizations/cope_d3, job 6263570 | 03_trs_optimizations/cope_d3/geometric_run/final_bofill_hessian_cart.txt | all |
+| cope_d3 | gradients_bohr | 03_trs_optimizations/cope_d3, job 10985411 | 03_trs_optimizations/cope_d3/controller_10985411.out | 120–682 |
+| cope_d3 | log_*, converged | 03_trs_optimizations/cope_d3, job 10985411 | 03_trs_optimizations/cope_d3/geometric_run/geometric_opt.log | 997–1140 |
+| cope_d3 | symbols, frames, energies | 03_trs_optimizations/cope_d3, job 10985411 | 03_trs_optimizations/cope_d3/geometric_run/trajectory_target_energies.xyz | all |
+| cope_d3 | H0_bohr | 03_trs_optimizations/cope_d3, job 10985411 | 03_trs_optimizations/cope_d3/geometric_run/initial_hessian_cart_bohr.txt | all |
+| cope_d3 | H_final_bohr | 03_trs_optimizations/cope_d3, job 10985411 | 03_trs_optimizations/cope_d3/geometric_run/final_bofill_hessian_cart.txt | all |
 | cope_d3 | start | 03_trs_optimizations/cope_d3 | 03_trs_optimizations/cope_d3/geometric_run/saddle_aligned.xyz | all |
-| cope_d3_earlier | gradients_bohr | 03_trs_optimizations/cope_d3, job 5915287 | 03_trs_optimizations/cope_d3/controller_5915287.out | 163–1339 |
-| cope_d3_earlier | log_*, converged | 03_trs_optimizations/cope_d3, job 5915287 | 03_trs_optimizations/cope_d3/geometric_run/geometric_opt_1.log | 997–1085 |
+| cope_d3_decoupled | gradients_bohr | 03_trs_optimizations/cope_d3_decoupled, job 10985414 | 03_trs_optimizations/cope_d3_decoupled/controller_10985414.out | 115–526 |
+| cope_d3_decoupled | log_*, converged | 03_trs_optimizations/cope_d3_decoupled, job 10985414 | 03_trs_optimizations/cope_d3_decoupled/geometric_run/geometric_opt.log | 997–1085 |
+| cope_d3_decoupled | symbols, frames, energies | 03_trs_optimizations/cope_d3_decoupled, job 10985414 | 03_trs_optimizations/cope_d3_decoupled/geometric_run/trajectory_target_energies.xyz | all |
+| cope_d3_decoupled | H0_bohr | 03_trs_optimizations/cope_d3_decoupled, job 10985414 | 03_trs_optimizations/cope_d3_decoupled/geometric_run/initial_hessian_cart_bohr.txt | all |
+| cope_d3_decoupled | H_final_bohr | 03_trs_optimizations/cope_d3_decoupled, job 10985414 | 03_trs_optimizations/cope_d3_decoupled/geometric_run/final_bofill_hessian_cart.txt | all |
+| cope_d3_decoupled | start | 03_trs_optimizations/cope_d3_decoupled | 03_trs_optimizations/cope_d3_decoupled/geometric_run/saddle_aligned.xyz | all |
 | cope_d13 | gradients_bohr | 03_trs_optimizations/cope_d13, job 6265842 | 03_trs_optimizations/cope_d13/controller_6265842.out | 128–826 |
 | cope_d13 | log_*, converged | 03_trs_optimizations/cope_d13, job 6265842 | 03_trs_optimizations/cope_d13/geometric_run/geometric_opt.log | 998–1147 |
 | cope_d13 | symbols, frames, energies | 03_trs_optimizations/cope_d13, job 6265842 | 03_trs_optimizations/cope_d13/geometric_run/trajectory_target_energies.xyz | all |
