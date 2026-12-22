@@ -26,11 +26,20 @@ were set: [docs/protocol.md](docs/protocol.md).
 ## Installation
 
 ```bash
-git clone https://github.com/SimonNir/transferable-reactive-subspace
-cd transferable-reactive-subspace
+git clone https://github.com/SimonNir/transferable-reactive-subspaces
+cd transferable-reactive-subspaces
 pip install -e ".[pyscf,viz,test]"
 pytest
 ```
+
+To use the package without the examples and tests:
+
+```bash
+pip install "trs[pyscf,viz] @ git+https://github.com/SimonNir/transferable-reactive-subspaces"
+```
+
+The package is imported as `trs`. It is not on PyPI; `pip install trs` installs
+an unrelated package.
 
 Requires Python ≥ 3.10, NumPy, SciPy, scikit-learn and geomeTRIC 1.1.1.
 Single points come from PySCF (installed as an extra), ORCA or Molpro, run

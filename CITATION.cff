@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite the preprint below."
-title: "transferable-reactive-subspace"
+title: "transferable-reactive-subspaces"
 version: 1.0.0
 license: MIT
-repository-code: "https://github.com/SimonNir/transferable-reactive-subspace"
+repository-code: "https://github.com/SimonNir/transferable-reactive-subspaces"
 authors:
   - family-names: Nirenberg
     given-names: Simon
