@@ -1,0 +1,7 @@
+ !RHF STATE 1.1 Energy               -462.593276098082
+ !RHF STATE 1.1 Dipole moment          -0.12676448    -0.01303161     0.03054720
+ !PNO-LMP2 total energy              -464.577844772572
+ !PNO-SCS-LMP2 total energy          -464.543298899958
+ !PNO-LCCSD total energy             -464.621370342785
+ !PNO-LCCSD(T) total energy          -464.731315023082
+ Molpro calculation terminated

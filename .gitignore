@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+
+# Run artifacts written by trs runs (inputs under examples/ and tests/data/ are tracked)
+*_scratch/
+sp_*/
+iter_*/
+array_logs/
+*.gbw
+*.densities
+*.ges
+*.prop
+*.qro
+*.tmp
+*.pcgrad
+*.trj
+*.wfu
+*.orb
+
+# SLURM
+slurm-*.out
+
+# OS / editor
+.DS_Store
+*.swp
+
+# Output of the laptop example
+examples/laptop_formaldehyde/run/

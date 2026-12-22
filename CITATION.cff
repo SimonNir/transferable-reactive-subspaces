@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the preprint below."
+title: "transferable-reactive-subspace"
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/SimonNir/transferable-reactive-subspace"
+authors:
+  - family-names: Nirenberg
+    given-names: Simon
+  - family-names: Liu
+    given-names: Yitian
+  - family-names: Rubenstein
+    given-names: Brenda
+preferred-citation:
+  type: article
+  title: "Transferable Reactive Subspaces: Uncovering and Harnessing Shared Nuclear Motion in Chemical Reactions"
+  authors:
+    - family-names: Nirenberg
+      given-names: Simon
+    - family-names: Liu
+      given-names: Yitian
+    - family-names: Rubenstein
+      given-names: Brenda
+  journal: "arXiv"
+  year: 2026
+  identifiers:
+    - type: other
+      value: "arXiv:XXXX.XXXXX"
+# Once published, replace preferred-citation with the journal article:
+#   type: article
+#   journal: "Chemical Science"
+#   year:
+#   volume:
+#   start:
+#   doi:

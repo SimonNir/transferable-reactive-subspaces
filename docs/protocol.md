@@ -1,0 +1,55 @@
+# Protocol details that differ between the reported runs
+
+Defaults are for new calculations. The reported runs used other values in some
+places; each is an explicit option, set in the example configurations and in
+the replay tests (`tests/test_tric_replay.py`).
+
+| Item | Option | Default | Reported runs |
+|---|---|---|---|
+| Optimizer Hessian in the omitted space | `TricSettings.omitted_hessian` | `"confined"` | `"confined"`: Claisen d = 14, 23, 31. `"surrogate"`: Cope d = 3, 13, 37 and both full-dimensional references |
+| Trust-radius cap after gradient convergence | `TricSettings.trust_cap` | `"none"` (stock geomeTRIC) | `"gradient_converged"`: all Cope runs (it changed the trajectory only in Cope d = 3 and the Cope reference). `"none"`: Claisen |
+| Bohr per Å | `ang_to_bohr` | 1/0.529177210903 | 1.88973 (all) |
+| Geometry check of resumed single points | `StencilEvaluator.resume_check` | `"strict"` | `"off"` |
+| Finite-difference steps | workflow `steps` | `"error_dependent"` | `"fixed"` (0.005 a₀): cyclobutene. `"error_dependent"`: Claisen, Cope |
+
+## Omitted-space Hessian
+
+`"confined"`: the optimizer Hessian holds the omitted directions at one fixed
+stiffness and drops all couplings to them, independent of the surrogate. `"surrogate"`: the
+optimizer Hessian is the full surrogate Hessian, so steps also follow the
+surrogate's couplings into the omitted space, where the target gradient is not
+measured.
+
+With `"confined"` the initial Cartesian Hessian is `W Λ Wᵀ + ε (I − W Wᵀ)`
+with `ε = 0.2 Ha/Å²`, and before every step and after every Bofill update it
+is reset to `P H P + ε (I − P)`, `P = W Wᵀ`. With `"surrogate"` geomeTRIC
+updates the Hessian unmodified. In both cases steps are taken in internal
+coordinates and are not exactly confined to the span.
+
+## Trust cap (`"gradient_converged"`)
+
+geomeTRIC grows the trust radius by √2 after a good step (quality > 0.75).
+With the cap, once both gradient criteria hold, a good step sets the trust
+radius to at most the RMS-displacement threshold. A step that lands on the
+trust boundary then has an RMS displacement close to the threshold and a
+maximum displacement about 1.6–1.8 times larger (Cope), above the
+maximum-displacement threshold (1.5 times the RMS threshold). Such a step
+cannot satisfy both displacement criteria; convergence then needs a step
+shorter than the trust radius or a poor step that halves it.
+`"half_drms"` caps at half the RMS threshold instead, so that boundary steps
+satisfy both criteria. No reported run used it.
+
+## Convergence measures
+
+* Cartesian optimizer: RMS and maximum over the 3N Cartesian components of
+  `W g` and of the *proposed* next step `W Δc`.
+* geomeTRIC: RMS and maximum of per-atom gradient norms, and of per-atom
+  norms of the *actual* last displacement after alignment.
+
+## Units
+
+Coordinates are in Å, gradients in Ha/Å inside `trs` and Ha/a₀ at the
+geomeTRIC interface. The default constant is 1/0.529177210903 a₀/Å, which is
+geomeTRIC's. The reported runs used 1.88973 in their own code while geomeTRIC
+used the former, so geometries passing through geomeTRIC were scaled by
+2.05 ppm (a few µÅ). Set `ang_to_bohr = 1.88973` to reproduce them.

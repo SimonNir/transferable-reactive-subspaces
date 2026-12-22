@@ -1,0 +1,45 @@
+# Method overview
+
+![Workflow](method_overview.png)
+
+**1. Surrogate pathway.** A cheap method (B3LYP, CASSCF) supplies an IRC or
+NEB path, its transition state (TS) and a Hessian at that TS. The path frames
+are Kabsch-aligned to the surrogate TS, and the TS itself is included once.
+
+**2. Transferable reactive subspace (TRS).** Principal component analysis of
+the aligned Cartesian frames gives directions `v_k` with amplitudes `σ_k`
+(singular values, not variances). The retained dimension is
+
+    d(α) = #{k : σ_k / σ_0 ≥ α}
+
+(the figure numbers the components from 1). The `d` components are rotated
+into the eigenbasis of the surrogate Hessian restricted to them,
+`W = V_d Q` with `Qᵀ (V_dᵀ H V_d) Q = diag(λ)`, so each retained direction
+carries its own surrogate curvature `λ_k` (Ha/Å², ascending; `λ_0 < 0` is the
+reaction mode). `d` is set by `α` alone; no curvature cutoff removes
+directions.
+
+**3. Target-level gradient.** Every retained direction is differentiated by
+central finite differences, `g_k ≈ (E₊ − E₋) / 2h_k`, which costs `2d + 1`
+single points per gradient (the center energy is needed by the optimizer and
+by the consistency screen). Steps are either fixed (0.005 a₀) or
+error-dependent, `h_k = (3 δE s₀ / |λ_k|)^{1/3}` with `δE = 10⁻⁹ Ha` and
+`s₀ = 0.1 a₀` (λ in Ha/a₀²). The stencil never changes during a run.
+A screen compares each triplet's second difference with the surrogate
+curvature and with the other directions; a triplet that crossed onto another
+local-correlation (PNO) branch on one side is repaired with the one-sided
+difference on the center's side.
+
+**4. Optimization.** The Cartesian projected gradient `W g` drives an ordinary
+TS optimizer:
+
+* `trs.optimizers.cartesian`: P-RFO in the coordinates `c` of
+  `x = x_s + W c`, with a Bofill-updated `d × d` Hessian started from
+  `diag(λ)` (the cyclobutene runs);
+* `trs.optimizers.tric`: geomeTRIC in TRIC internal coordinates with a full
+  Cartesian Hessian (the Claisen and Cope runs). Its steps are **not**
+  exactly confined to `x_s + span(W)`, also with the `"confined"` Hessian.
+
+Convergence is tested on the target-level energy and projected gradient and on
+the step, with ORCA TightOpt thresholds (cyclobutene, Claisen) or the
+PNO-LCCSD(T) thresholds of Crisci et al. plus `|ΔE| < 10⁻⁵ Ha` (Cope).
