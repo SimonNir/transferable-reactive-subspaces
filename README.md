@@ -41,7 +41,7 @@ pip install "trs[pyscf,viz] @ git+https://github.com/SimonNir/transferable-react
 The package is imported as `trs`. It is not on PyPI; `pip install trs` installs
 an unrelated package.
 
-Requires Python ≥ 3.10, NumPy, SciPy, scikit-learn and geomeTRIC 1.1.1.
+Requires Python ≥ 3.10, NumPy < 2.4, SciPy, scikit-learn and geomeTRIC 1.1.1.
 Single points come from PySCF (installed as an extra), ORCA or Molpro, run
 locally or as SLURM job arrays.
 
