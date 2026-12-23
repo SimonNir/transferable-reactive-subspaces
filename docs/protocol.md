@@ -6,7 +6,7 @@ the replay tests (`tests/test_tric_replay.py`).
 
 | Item | Option | Default | Reported runs |
 |---|---|---|---|
-| Optimizer Hessian in the omitted space | `TricSettings.omitted_hessian` | `"confined"` | `"confined"`: Claisen d = 14, 23, 31. `"surrogate"`: Cope d = 3, 13, 37 and both full-dimensional references. The ESI also repeats Cope d = 3 with `"confined"` |
+| Optimizer Hessian in the omitted space | `TricSettings.omitted_hessian` | `"confined"` | `"confined"`: Claisen d = 14, 23, 31. `"surrogate"`: Cope d = 3, 13, 37 and both full-dimensional references. The ESI also repeats Cope d = 3 and 13 with `"confined"` |
 | Trust-radius cap after gradient convergence | `TricSettings.trust_cap` | `"none"` (stock geomeTRIC) | `"gradient_converged"`: Cope d = 13, 37 and the Cope reference (it changed the trajectory only in the reference). `"none"`: Cope d = 3 and Claisen |
 | Bohr per Å | `ang_to_bohr` | 1/0.529177210903 | 1.88973 (all) |
 | Geometry check of resumed single points | `StencilEvaluator.resume_check` | `"strict"` | `"off"` |
