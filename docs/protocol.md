@@ -6,8 +6,8 @@ the replay tests (`tests/test_tric_replay.py`).
 
 | Item | Option | Default | Reported runs |
 |---|---|---|---|
-| Optimizer Hessian in the omitted space | `TricSettings.omitted_hessian` | `"confined"` | `"confined"`: Claisen d = 14, 23, 31. `"surrogate"`: Cope d = 3, 13, 37 and both full-dimensional references. The ESI also repeats Cope d = 3 and 13 with `"confined"` |
-| Trust-radius cap after gradient convergence | `TricSettings.trust_cap` | `"none"` (stock geomeTRIC) | `"gradient_converged"`: Cope d = 13, 37 and the Cope reference (it changed the trajectory only in the reference). `"none"`: Cope d = 3 and Claisen |
+| Optimizer Hessian in the omitted space | `TricSettings.omitted_hessian` | `"confined"` | `"confined"`: Claisen d = 14, 23, 31 and Cope d = 3, 13, 37. `"surrogate"`: both full-dimensional references, the Cope runs the ESI compares with (`cope_d*_coupled` in the data archive) and the Cope Hessian-mode control |
+| Trust-radius cap after gradient convergence | `TricSettings.trust_cap` | `"none"` (stock geomeTRIC) | `"gradient_converged"`: Cope d = 13, 37 and the Cope reference (it acts from steps 5, 4 and 8). `"none"`: Cope d = 3, the Cope Hessian-mode control and Claisen |
 | Bohr per Å | `ang_to_bohr` | 1/0.529177210903 | 1.88973 (all) |
 | Geometry check of resumed single points | `StencilEvaluator.resume_check` | `"strict"` | `"off"` |
 | Removal of PNO level offsets | `ScreenSettings.levels` (workflow `"screen": {"levels": ...}`) | `True` | on in Cope d = 13 (offsets removed at steps 3, 5 and 6) and d = 37 (none occurred). The other runs had the one-sided repair only (`False`) |

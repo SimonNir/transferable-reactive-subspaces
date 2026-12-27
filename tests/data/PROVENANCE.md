@@ -29,30 +29,43 @@ Units: geometries Å, energies Ha, `gradients_bohr` Ha/a0, `*_bohr` Hessians Ha/
 | claisen_full | symbols, frames, energies | 04_reference_optimizations/claisen_full, job 5570440 | 04_reference_optimizations/claisen_full/geometric_run/trajectory_target_energies.xyz | all |
 | claisen_full | H0_bohr | 04_reference_optimizations/claisen_full, job 5570440 | 04_reference_optimizations/claisen_full/geometric_run/initial_hessian_cart_bohr.txt | all |
 | claisen_full | H_final_bohr | 04_reference_optimizations/claisen_full, job 5570440 | 04_reference_optimizations/claisen_full/geometric_run/final_bofill_hessian_cart.txt | all |
-| cope_d3 | gradients_bohr | 03_trs_optimizations/cope_d3, job 10985411 | 03_trs_optimizations/cope_d3/controller_10985411.out | 120–682 |
-| cope_d3 | log_*, converged | 03_trs_optimizations/cope_d3, job 10985411 | 03_trs_optimizations/cope_d3/geometric_run/geometric_opt.log | 997–1140 |
-| cope_d3 | symbols, frames, energies | 03_trs_optimizations/cope_d3, job 10985411 | 03_trs_optimizations/cope_d3/geometric_run/trajectory_target_energies.xyz | all |
-| cope_d3 | H0_bohr | 03_trs_optimizations/cope_d3, job 10985411 | 03_trs_optimizations/cope_d3/geometric_run/initial_hessian_cart_bohr.txt | all |
-| cope_d3 | H_final_bohr | 03_trs_optimizations/cope_d3, job 10985411 | 03_trs_optimizations/cope_d3/geometric_run/final_bofill_hessian_cart.txt | all |
+| cope_d3 | gradients_bohr | 03_trs_optimizations/cope_d3, job 10985414 | 03_trs_optimizations/cope_d3/controller_10985414.out | 115–526 |
+| cope_d3 | log_*, converged | 03_trs_optimizations/cope_d3, job 10985414 | 03_trs_optimizations/cope_d3/geometric_run/geometric_opt.log | 997–1085 |
+| cope_d3 | symbols, frames, energies | 03_trs_optimizations/cope_d3, job 10985414 | 03_trs_optimizations/cope_d3/geometric_run/trajectory_target_energies.xyz | all |
+| cope_d3 | H0_bohr | 03_trs_optimizations/cope_d3, job 10985414 | 03_trs_optimizations/cope_d3/geometric_run/initial_hessian_cart_bohr.txt | all |
+| cope_d3 | H_final_bohr | 03_trs_optimizations/cope_d3, job 10985414 | 03_trs_optimizations/cope_d3/geometric_run/final_bofill_hessian_cart.txt | all |
 | cope_d3 | start | 03_trs_optimizations/cope_d3 | 03_trs_optimizations/cope_d3/geometric_run/saddle_aligned.xyz | all |
-| cope_d3_decoupled | gradients_bohr | 03_trs_optimizations/cope_d3_decoupled, job 10985414 | 03_trs_optimizations/cope_d3_decoupled/controller_10985414.out | 115–526 |
-| cope_d3_decoupled | log_*, converged | 03_trs_optimizations/cope_d3_decoupled, job 10985414 | 03_trs_optimizations/cope_d3_decoupled/geometric_run/geometric_opt.log | 997–1085 |
-| cope_d3_decoupled | symbols, frames, energies | 03_trs_optimizations/cope_d3_decoupled, job 10985414 | 03_trs_optimizations/cope_d3_decoupled/geometric_run/trajectory_target_energies.xyz | all |
-| cope_d3_decoupled | H0_bohr | 03_trs_optimizations/cope_d3_decoupled, job 10985414 | 03_trs_optimizations/cope_d3_decoupled/geometric_run/initial_hessian_cart_bohr.txt | all |
-| cope_d3_decoupled | H_final_bohr | 03_trs_optimizations/cope_d3_decoupled, job 10985414 | 03_trs_optimizations/cope_d3_decoupled/geometric_run/final_bofill_hessian_cart.txt | all |
-| cope_d3_decoupled | start | 03_trs_optimizations/cope_d3_decoupled | 03_trs_optimizations/cope_d3_decoupled/geometric_run/saddle_aligned.xyz | all |
-| cope_d13 | gradients_bohr | 03_trs_optimizations/cope_d13, job 6265842 | 03_trs_optimizations/cope_d13/controller_6265842.out | 128–826 |
-| cope_d13 | log_*, converged | 03_trs_optimizations/cope_d13, job 6265842 | 03_trs_optimizations/cope_d13/geometric_run/geometric_opt.log | 998–1147 |
-| cope_d13 | symbols, frames, energies | 03_trs_optimizations/cope_d13, job 6265842 | 03_trs_optimizations/cope_d13/geometric_run/trajectory_target_energies.xyz | all |
-| cope_d13 | H0_bohr | 03_trs_optimizations/cope_d13, job 6265842 | 03_trs_optimizations/cope_d13/geometric_run/initial_hessian_cart_bohr.txt | all |
-| cope_d13 | H_final_bohr | 03_trs_optimizations/cope_d13, job 6265842 | 03_trs_optimizations/cope_d13/geometric_run/final_bofill_hessian_cart.txt | all |
+| cope_d13 | gradients_bohr | 03_trs_optimizations/cope_d13, job 11376584 | 03_trs_optimizations/cope_d13/controller_11376584.out | 61–451 |
+| cope_d13 | level_offsets | 03_trs_optimizations/cope_d13, job 11376584 | 03_trs_optimizations/cope_d13/controller_11376584.out | 348–348 |
+| cope_d13 | log_*, converged | 03_trs_optimizations/cope_d13, job 11376584 | 03_trs_optimizations/cope_d13/geometric_run/geometric_opt.log | 997–1098 |
+| cope_d13 | symbols, frames, energies | 03_trs_optimizations/cope_d13, job 11376584 | 03_trs_optimizations/cope_d13/geometric_run/trajectory_target_energies.xyz | all |
+| cope_d13 | H0_bohr | 03_trs_optimizations/cope_d13, job 11376584 | 03_trs_optimizations/cope_d13/geometric_run/initial_hessian_cart_bohr.txt | all |
+| cope_d13 | H_final_bohr | 03_trs_optimizations/cope_d13, job 11376584 | 03_trs_optimizations/cope_d13/geometric_run/final_bofill_hessian_cart.txt | all |
 | cope_d13 | start | 03_trs_optimizations/cope_d13 | 03_trs_optimizations/cope_d13/geometric_run/saddle_aligned.xyz | all |
-| cope_d37 | gradients_bohr | 03_trs_optimizations/cope_d37, job 6301835 | 03_trs_optimizations/cope_d37/controller_6301835.out | 187–1794 |
-| cope_d37 | log_*, converged | 03_trs_optimizations/cope_d37, job 6301835 | 03_trs_optimizations/cope_d37/geometric_run/geometric_opt.log | 998–1181 |
-| cope_d37 | symbols, frames, energies | 03_trs_optimizations/cope_d37, job 6301835 | 03_trs_optimizations/cope_d37/geometric_run/trajectory_target_energies.xyz | all |
-| cope_d37 | H0_bohr | 03_trs_optimizations/cope_d37, job 6301835 | 03_trs_optimizations/cope_d37/geometric_run/initial_hessian_cart_bohr.txt | all |
-| cope_d37 | H_final_bohr | 03_trs_optimizations/cope_d37, job 6301835 | 03_trs_optimizations/cope_d37/geometric_run/final_bofill_hessian_cart.txt | all |
+| cope_d37 | gradients_bohr | 03_trs_optimizations/cope_d37, job 11376587 | 03_trs_optimizations/cope_d37/controller_11376587.out | 61–671 |
+| cope_d37 | log_*, converged | 03_trs_optimizations/cope_d37, job 11376587 | 03_trs_optimizations/cope_d37/geometric_run/geometric_opt.log | 997–1104 |
+| cope_d37 | symbols, frames, energies | 03_trs_optimizations/cope_d37, job 11376587 | 03_trs_optimizations/cope_d37/geometric_run/trajectory_target_energies.xyz | all |
+| cope_d37 | H0_bohr | 03_trs_optimizations/cope_d37, job 11376587 | 03_trs_optimizations/cope_d37/geometric_run/initial_hessian_cart_bohr.txt | all |
+| cope_d37 | H_final_bohr | 03_trs_optimizations/cope_d37, job 11376587 | 03_trs_optimizations/cope_d37/geometric_run/final_bofill_hessian_cart.txt | all |
 | cope_d37 | start | 03_trs_optimizations/cope_d37 | 03_trs_optimizations/cope_d37/geometric_run/saddle_aligned.xyz | all |
+| cope_d3_coupled | gradients_bohr | 03_trs_optimizations/cope_d3_coupled, job 10985411 | 03_trs_optimizations/cope_d3_coupled/controller_10985411.out | 120–682 |
+| cope_d3_coupled | log_*, converged | 03_trs_optimizations/cope_d3_coupled, job 10985411 | 03_trs_optimizations/cope_d3_coupled/geometric_run/geometric_opt.log | 997–1140 |
+| cope_d3_coupled | symbols, frames, energies | 03_trs_optimizations/cope_d3_coupled, job 10985411 | 03_trs_optimizations/cope_d3_coupled/geometric_run/trajectory_target_energies.xyz | all |
+| cope_d3_coupled | H0_bohr | 03_trs_optimizations/cope_d3_coupled, job 10985411 | 03_trs_optimizations/cope_d3_coupled/geometric_run/initial_hessian_cart_bohr.txt | all |
+| cope_d3_coupled | H_final_bohr | 03_trs_optimizations/cope_d3_coupled, job 10985411 | 03_trs_optimizations/cope_d3_coupled/geometric_run/final_bofill_hessian_cart.txt | all |
+| cope_d3_coupled | start | 03_trs_optimizations/cope_d3_coupled | 03_trs_optimizations/cope_d3_coupled/geometric_run/saddle_aligned.xyz | all |
+| cope_d13_coupled | gradients_bohr | 03_trs_optimizations/cope_d13_coupled, job 6265842 | 03_trs_optimizations/cope_d13_coupled/controller_6265842.out | 128–826 |
+| cope_d13_coupled | log_*, converged | 03_trs_optimizations/cope_d13_coupled, job 6265842 | 03_trs_optimizations/cope_d13_coupled/geometric_run/geometric_opt.log | 998–1147 |
+| cope_d13_coupled | symbols, frames, energies | 03_trs_optimizations/cope_d13_coupled, job 6265842 | 03_trs_optimizations/cope_d13_coupled/geometric_run/trajectory_target_energies.xyz | all |
+| cope_d13_coupled | H0_bohr | 03_trs_optimizations/cope_d13_coupled, job 6265842 | 03_trs_optimizations/cope_d13_coupled/geometric_run/initial_hessian_cart_bohr.txt | all |
+| cope_d13_coupled | H_final_bohr | 03_trs_optimizations/cope_d13_coupled, job 6265842 | 03_trs_optimizations/cope_d13_coupled/geometric_run/final_bofill_hessian_cart.txt | all |
+| cope_d13_coupled | start | 03_trs_optimizations/cope_d13_coupled | 03_trs_optimizations/cope_d13_coupled/geometric_run/saddle_aligned.xyz | all |
+| cope_d37_coupled | gradients_bohr | 03_trs_optimizations/cope_d37_coupled, job 6301835 | 03_trs_optimizations/cope_d37_coupled/controller_6301835.out | 187–1794 |
+| cope_d37_coupled | log_*, converged | 03_trs_optimizations/cope_d37_coupled, job 6301835 | 03_trs_optimizations/cope_d37_coupled/geometric_run/geometric_opt.log | 998–1181 |
+| cope_d37_coupled | symbols, frames, energies | 03_trs_optimizations/cope_d37_coupled, job 6301835 | 03_trs_optimizations/cope_d37_coupled/geometric_run/trajectory_target_energies.xyz | all |
+| cope_d37_coupled | H0_bohr | 03_trs_optimizations/cope_d37_coupled, job 6301835 | 03_trs_optimizations/cope_d37_coupled/geometric_run/initial_hessian_cart_bohr.txt | all |
+| cope_d37_coupled | H_final_bohr | 03_trs_optimizations/cope_d37_coupled, job 6301835 | 03_trs_optimizations/cope_d37_coupled/geometric_run/final_bofill_hessian_cart.txt | all |
+| cope_d37_coupled | start | 03_trs_optimizations/cope_d37_coupled | 03_trs_optimizations/cope_d37_coupled/geometric_run/saddle_aligned.xyz | all |
 | cope_full | gradients_bohr | 04_reference_optimizations/cope_full, job 6233043 | 04_reference_optimizations/cope_full/controller_6233043.out | 47–659 |
 | cope_full | log_*, converged | 04_reference_optimizations/cope_full, job 6233043 | 04_reference_optimizations/cope_full/geometric_run/geometric_opt.log | 998–1191 |
 | cope_full | symbols, frames, energies | 04_reference_optimizations/cope_full, job 6233043 | 04_reference_optimizations/cope_full/geometric_run/trajectory_target_energies.xyz | all |

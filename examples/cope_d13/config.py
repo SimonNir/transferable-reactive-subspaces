@@ -23,7 +23,7 @@ CONFIG = {
                             "extra_sbatch": ["--nodes=1"], "timeout_hours": 10}},
     "optimizer": "tric",
     "settings": {"trust": 0.01, "trust_max": 0.03, "trust_min": 1e-4 / 1.88973, "max_iter": 300,
-                 "trust_cap": "gradient_converged",   # legacy geomeTRIC patch of the reported run
-                 "omitted_hessian": "surrogate"},     # optimizer Hessian of the reported run
+                 "trust_cap": "gradient_converged",   # trust rule of the reported run
+                 "omitted_hessian": "confined"},      # decoupled optimizer Hessian of the reported run
     "output_dir": "run",
 }

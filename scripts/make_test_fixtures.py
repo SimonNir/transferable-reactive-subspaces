@@ -9,6 +9,7 @@ file and line range of every item) and ``examples/surrogates/``.
 
 import csv
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -33,10 +34,12 @@ SEGMENTS = {
     "claisen_d23": (f"{TRS}/claisen_d23", "5581186", "geometric_opt.log", True),
     "claisen_d31": (f"{TRS}/claisen_d31", "5581187", "geometric_opt.log", True),
     "claisen_full": (f"{REF}/claisen_full", "5570440", "geometric_opt.log", True),
-    "cope_d3": (f"{TRS}/cope_d3", "10985411", "geometric_opt.log", True),
-    "cope_d3_decoupled": (f"{TRS}/cope_d3_decoupled", "10985414", "geometric_opt.log", True),
-    "cope_d13": (f"{TRS}/cope_d13", "6265842", "geometric_opt.log", True),
-    "cope_d37": (f"{TRS}/cope_d37", "6301835", "geometric_opt.log", True),
+    "cope_d3": (f"{TRS}/cope_d3", "10985414", "geometric_opt.log", True),
+    "cope_d13": (f"{TRS}/cope_d13", "11376584", "geometric_opt.log", True),
+    "cope_d37": (f"{TRS}/cope_d37", "11376587", "geometric_opt.log", True),
+    "cope_d3_coupled": (f"{TRS}/cope_d3_coupled", "10985411", "geometric_opt.log", True),
+    "cope_d13_coupled": (f"{TRS}/cope_d13_coupled", "6265842", "geometric_opt.log", True),
+    "cope_d37_coupled": (f"{TRS}/cope_d37_coupled", "6301835", "geometric_opt.log", True),
     "cope_full": (f"{REF}/cope_full", "6233043", "geometric_opt.log", True),
     "cope_full_uncapped": (f"{REF}/cope_full", "6085740", "geometric_opt_2.log", False),
 }
@@ -61,6 +64,13 @@ def geometric_fixture(data, name, rel, job, log, frames):
     out["gradients_bohr"] = np.array([g for _, g in read_grad_lines(ctrl)])
     note(name, "gradients_bohr", f"{rel}, job {job}", f"{rel}/controller_{job}.out",
          line_range(ctrl, lambda s: s.startswith("[GRAD iter=")))
+    # energies geomeTRIC used without the PNO level offset (raw minus adjusted, Ha)
+    adjusted = [(float(m[1]), float(m[2])) for m in re.finditer(
+        r"raw E (\S+) adjusted E (\S+) .*ENERGY ADJUSTED", ctrl.read_text())]
+    if adjusted:
+        out["level_offsets"] = np.array([abs(a - b) for a, b in adjusted])
+        note(name, "level_offsets", f"{rel}, job {job}", f"{rel}/controller_{job}.out",
+             line_range(ctrl, lambda s: "ENERGY ADJUSTED" in s))
     steps = read_geometric_steps(run / log)
     for k in LOG_KEYS:
         out[f"log_{k}"] = np.array([np.nan if s.get(k) is None else s[k] for s in steps], float)

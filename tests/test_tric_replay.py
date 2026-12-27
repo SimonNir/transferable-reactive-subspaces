@@ -22,7 +22,7 @@ GEOMETRIC_TO_ENGINE = 1.0 / (0.529177210903 * A2B)
 
 def cope_settings(**kw):
     """The protocol of the reported Cope runs; keywords override it."""
-    base = dict(ang_to_bohr=A2B, omitted_hessian="surrogate", trust_cap="gradient_converged")
+    base = dict(ang_to_bohr=A2B, omitted_hessian="confined", trust_cap="gradient_converged")
     base.update(kw)
     return tric.TricSettings(**base)
 
@@ -44,7 +44,7 @@ def same_steps(stored, replayed, keys=("drms", "dmax", "trust", "grms", "gmax", 
 
 
 def run_replay(tmp_path, seg, settings, grads=None, start=None, W=None, H0=None, tol=1e-9, rigid=False, n=None,
-               energies=None, frames=None):
+               energies=None, frames=None, offsets=()):
     """Replay ``grads`` at ``frames`` (default: the segment's own); returns ``(result, points, log steps)``."""
     grads = seg.gradients_bohr if grads is None else grads
     n = n or len(grads)
@@ -54,7 +54,8 @@ def run_replay(tmp_path, seg, settings, grads=None, start=None, W=None, H0=None,
     res, pts = replay_geometric(seg.start if start is None else start, seg.symbols,
                                 (seg.frames if frames is None else frames)[:n],
                                 (seg.energies if energies is None else energies)[:n], grads[:n], out, settings,
-                                hess, W=W, tolerance=tol, rigid=rigid, log=lambda *a: None)
+                                hess, W=W, tolerance=tol, rigid=rigid, log=lambda *a: None,
+                                offsets=offsets)
     return res, pts, read_geometric_steps(out / "geometric_opt.log")
 
 
@@ -66,15 +67,39 @@ def subspace(name, alpha):
     return build_subspace(*load_surrogate_files(name), alpha)
 
 
-@pytest.mark.parametrize("name", ["cope_d13", "cope_d37", "cope_d3"])
-def test_cope_trs_runs_replay_exactly(tmp_path, name):
-    seg = Segment(name)
-    cap = "none" if name == "cope_d3" else "gradient_converged"
-    res, pts, log = run_replay(tmp_path, seg, cope_settings(trust_cap=cap))
+def check_exact(tmp_path, seg, res, pts, log):
     assert not res.notes and res.converged and seg.converged
     assert max(pts.deviations) < 1e-9
     same_steps(seg.steps(), log)
     assert np.abs(np.loadtxt(tmp_path / "out" / "final_bofill_hessian_cart.txt") - seg.H_final_bohr).max() < 1e-9
+
+
+COPE = {"cope_d3": (1e-1, "none"), "cope_d13": (1e-3, "gradient_converged"), "cope_d37": (1e-5, "gradient_converged")}
+
+
+@pytest.mark.parametrize("name", sorted(COPE))
+def test_cope_trs_runs_replay_exactly(tmp_path, name):
+    seg, (alpha, cap) = Segment(name), COPE[name]
+    out = run_replay(tmp_path, seg, cope_settings(trust_cap=cap), W=subspace("cope", alpha).W,
+                     offsets=getattr(seg, "level_offsets", ()))
+    check_exact(tmp_path, seg, *out)
+
+
+@pytest.mark.parametrize("name", sorted(COPE))
+def test_cope_coupled_runs_replay_exactly(tmp_path, name):
+    """The runs with the full surrogate Hessian, which the ESI compares with."""
+    seg = Segment(name + "_coupled")
+    out = run_replay(tmp_path, seg, cope_settings(trust_cap=COPE[name][1], omitted_hessian="surrogate"))
+    check_exact(tmp_path, seg, *out)
+
+
+def test_center_energy_correction_is_needed_in_cope_d13(tmp_path):
+    """The center energy of the fifth step sits one PNO level away; geomeTRIC would misjudge that step."""
+    seg = Segment("cope_d13")
+    res, pts, log = run_replay(tmp_path, seg, cope_settings(), W=subspace("cope", 1e-3).W, tol=np.inf)
+    assert log[5]["energy"] == pytest.approx(seg.energies[5], abs=1e-9)
+    assert log[5]["energy"] - seg.steps()[5]["energy"] == pytest.approx(-seg.level_offsets[0], abs=1e-8)
+    assert log[5]["quality"] != pytest.approx(seg.steps()[5]["quality"], abs=1.0)
 
 
 @pytest.mark.parametrize("name, alpha", [("claisen_d14", 1e-3), ("claisen_d23", 1e-4), ("claisen_d31", 1e-5)])
@@ -94,22 +119,14 @@ def test_claisen_full_replays_up_to_rigid_body_motion(tmp_path):
     same_steps(seg.steps(), log, keys=("trust", "grms", "gmax", "energy"))
 
 
-def test_cope_d3_decoupled_replays_exactly(tmp_path):
-    """The d = 3 repeat with the decoupled Hessian (ESI comparison)."""
-    seg = Segment("cope_d3_decoupled")
-    res, pts, log = run_replay(tmp_path, seg, cope_settings(trust_cap="none", omitted_hessian="confined"),
-                               W=subspace("cope", 1e-1).W)
-    assert not res.notes and res.converged and seg.converged and max(pts.deviations) < 1e-9
-    same_steps(seg.steps(), log)
-
-
 def test_cope_full_reused_points_match_claimed_geometries(tmp_path):
     seg, early = Segment("cope_full"), Segment("cope_full_uncapped")
     first = Segment("cope_full_first_segment").frames
     grads = early.gradients_bohr
     energies = [s["energy"] for s in early.steps()]
     frames = list(first[:3]) + [first[0]] * (len(grads) - 3)
-    res, pts, log = run_replay(tmp_path, seg, cope_settings(trust_cap="none", max_iter=14), grads=grads,
+    res, pts, log = run_replay(tmp_path, seg, cope_settings(trust_cap="none", omitted_hessian="surrogate",
+                                                                max_iter=14), grads=grads,
                                start=surrogate_ts("cope"), tol=np.inf, frames=frames, energies=energies)
     same_steps(early.steps(), log)
     assert max(pts.deviations[:3]) < 1e-9
@@ -118,23 +135,33 @@ def test_cope_full_reused_points_match_claimed_geometries(tmp_path):
         assert kabsch_rmsd(first[k] if k <= 2 else computed[k], seg.frames[k]) < 3e-5
 
 
-def test_trust_cap_never_bound_in_cope_d13(tmp_path):
-    seg = Segment("cope_d13")
-    res, pts, log = run_replay(tmp_path, seg, cope_settings(trust_cap="none"))
+@pytest.mark.parametrize("name, first", [("cope_d13", 5), ("cope_d37", 4)])
+def test_trust_cap_acts_in_the_reported_cope_runs(tmp_path, name, first):
+    """Without the cap the trajectory departs from the stored one at the step the ESI states."""
+    seg = Segment(name)
+    res, pts, log = run_replay(tmp_path, seg, cope_settings(trust_cap="none"), W=subspace("cope", COPE[name][0]).W,
+                               offsets=getattr(seg, "level_offsets", ()))
+    assert res.notes and f"point {first}:" in res.notes[0]
+
+
+def test_trust_cap_never_bound_in_coupled_cope_d13(tmp_path):
+    seg = Segment("cope_d13_coupled")
+    res, pts, log = run_replay(tmp_path, seg, cope_settings(trust_cap="none", omitted_hessian="surrogate"))
     assert res.converged and not res.notes
     same_steps(seg.steps(), log)
 
 
 def test_trust_cap_bound_in_cope_full(tmp_path):
     """Without the cap the reference trajectory departs from the stored one at the eighth step."""
-    res, pts, log = run_replay(tmp_path, Segment("cope_full"), cope_settings(trust_cap="none"),
+    res, pts, log = run_replay(tmp_path, Segment("cope_full"),
+                               cope_settings(trust_cap="none", omitted_hessian="surrogate"),
                                start=surrogate_ts("cope"), tol=1e-4, rigid=True)
     assert res.notes and "point 8" in res.notes[0]
 
 
 def test_patches_are_removed_after_a_run(tmp_path):
     import geometric.optimize as gopt
-    names = ("evaluateStep", "optimize_step", "UpdateHessian")
+    names = ("evaluateStep", "optimize_step", "UpdateHessian", "calcEnergyForce")
     before = [getattr(gopt.Optimizer, n) for n in names]
     run_replay(tmp_path, Segment("claisen_d23"), claisen_settings(trust_cap="half_drms"),
                W=subspace("claisen", 1e-4).W, tol=np.inf)

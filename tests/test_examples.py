@@ -13,7 +13,7 @@ from trs.workflow import load_surrogate
 EX = Path(__file__).parents[1] / "examples"
 DIMS = {"cyclobutene_b3lyp_d9": 9, "claisen_d14": 14, "cope_d13": 13}
 LEGACY = {"cyclobutene_b3lyp_d9": {}, "claisen_d14": {"trust_cap": "none", "omitted_hessian": "confined"},
-          "cope_d13": {"trust_cap": "gradient_converged", "omitted_hessian": "surrogate"}}
+          "cope_d13": {"trust_cap": "gradient_converged", "omitted_hessian": "confined"}}
 
 
 @pytest.mark.parametrize("name", sorted(DIMS))
