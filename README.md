@@ -1,7 +1,6 @@
 # Transferable reactive subspaces (TRS)
 
-Code for *Transferable Reactive Subspaces: Uncovering and Harnessing Shared
-Nuclear Motion in Chemical Reactions* (S. Nirenberg, Y. Liu, B. Rubenstein).
+Code for *Transferability of Reactive Motions Enables High-Accuracy Transition States at Lower Cost* (S. Nirenberg, Y. Liu, B. Rubenstein).
 
 Methods such as PNO-LCCSD(T) or NEVPT2 often have no analytical gradient, so a
 transition-state (TS) optimization at that level differentiates the energy by
@@ -113,8 +112,8 @@ trs-plot-convergence path/to/run_directory
 
 ## How to cite
 
-> S. Nirenberg, Y. Liu, B. Rubenstein, *Transferable Reactive Subspaces:
-> Uncovering and Harnessing Shared Nuclear Motion in Chemical Reactions*,
+> S. Nirenberg, Y. Liu, B. Rubenstein, *Transferability of Reactive Motions Enables
+> High-Accuracy Transition States at Lower Cost*,
 > arXiv:XXXX.XXXXX (2026).
 
 <!-- After publication: add the Chemical Science reference here (volume, pages, DOI). -->
