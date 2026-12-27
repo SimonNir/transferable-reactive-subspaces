@@ -146,16 +146,20 @@ def geometric_replay_engine(molecule, points, ang_to_bohr=ANG_TO_BOHR):
 
 
 def replay_geometric(start, symbols, frames, energies, gradients_bohr, output_dir, settings,
-                     initial_hessian_bohr_file, W=None, tolerance=1e-6, rigid=False, log=print):
+                     initial_hessian_bohr_file, W=None, tolerance=1e-6, rigid=False, log=print,
+                     offsets=()):
     """Rerun geomeTRIC on stored points; returns ``(TricResult, StoredPoints)``.
 
     ``start`` is the geometry geomeTRIC was started from (``saddle_aligned.xyz``
     or the surrogate TS), ``frames``/``energies`` the target-energy trajectory
     of the same segment and ``gradients_bohr`` its ``[GRAD]`` lines. ``W`` is
-    needed only for the legacy ``omitted_hessian="confined"`` protocol. A
+    needed only for ``omitted_hessian="confined"``. ``offsets`` are the energy-level
+    offsets (Ha) the run measured (:func:`trs.optimizers.tric.patch_center_energy`). A
     replay that asks for a geometry the run never visited stops with
     :class:`ReplayMismatch`, recorded in ``TricResult.notes``.
     """
+    from types import SimpleNamespace
+
     import geometric.molecule
 
     from .geometry import write_xyz
@@ -169,7 +173,8 @@ def replay_geometric(start, symbols, frames, energies, gradients_bohr, output_di
     if W is None:
         W = np.zeros((3 * len(symbols), 0))
     try:
-        result = tric.optimize(np.asarray(start).reshape(-1, 3), symbols, W, None, None, None,
+        result = tric.optimize(np.asarray(start).reshape(-1, 3), symbols, W, None, None,
+                               SimpleNamespace(offsets=[abs(o) for o in offsets]),
                                output_dir, settings=settings, engine=engine,
                                initial_hessian_bohr_file=initial_hessian_bohr_file, log=log)
     except ReplayMismatch as exc:

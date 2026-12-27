@@ -3,8 +3,10 @@ import numpy as np
 import pytest
 
 from trs.execution import read_input_geometry
-from trs.fd import (FIXED_STEP_ANG, ScreenSettings, assemble_gradient, central_differences,
+from trs.fd import (FIXED_STEP_ANG, ScreenSettings, UnresolvedJump, assemble_gradient, central_differences,
                     error_dependent_steps, screen_triplets, stencil_geometries)
+from trs.gradient import SubspaceGradient
+from trs.optimizers.tric import corrected_energy
 from trs.units import ANG_TO_BOHR
 from trs.units import LEGACY_ANG_TO_BOHR as A2B
 
@@ -71,21 +73,70 @@ def quadratic_stencil(rng, d=12):
     return E, h, lam, g
 
 
-def test_screen_repairs_a_one_sided_branch_jump(rng):
+JUMP = -1.6e-4       # Ha, a PNO level offset as in the Cope runs
+ONE_SIDED = ScreenSettings(levels=False)
+
+
+def test_one_sided_repair_of_a_branch_jump(rng):
     E, h, lam, g = quadratic_stencil(rng)
-    E[2 * 4 + 1] -= 1.6e-4                       # the -h point of direction 4 lands on another branch
-    out, Ec, res = assemble_gradient(E, h, lam, g_prev=g + 1e-6, iteration=3)
+    E[2 * 4 + 1] += JUMP                         # the -h point of direction 4 lands on another branch
+    out, Ec, res = assemble_gradient(E, h, lam, g_prev=g + 1e-6, iteration=3, screen=ONE_SIDED)
     assert list(res.repairs) == [4] and res.repairs[4][0] == +1
     assert abs(out[4] - g[4]) < lam[4] * h[4]   # one-sided truncation error only
     assert np.allclose(np.delete(out, 4), np.delete(g, 4), atol=1e-9)
 
 
-def test_screen_keeps_central_difference_when_both_halves_moved(rng):
+def test_central_difference_is_kept_when_both_halves_moved(rng):
     E, h, lam, g = quadratic_stencil(rng)
-    E[2 * 4] -= 1.6e-4; E[2 * 4 + 1] -= 1.6e-4   # both halves on the other branch: central is valid
-    out, _, res = assemble_gradient(E, h, lam, g_prev=g + 1e-6, iteration=3)
+    E[2 * 4] += JUMP; E[2 * 4 + 1] += JUMP       # both halves on the other branch: central is valid
+    out, _, res = assemble_gradient(E, h, lam, g_prev=g + 1e-6, iteration=3, screen=ONE_SIDED)
     assert 4 in res.noted and not res.repairs
     assert out[4] == pytest.approx(g[4], abs=1e-9)
+
+
+@pytest.mark.parametrize("jumped", [[(4, 1)], [(4, 0), (4, 1)], [(k, k % 2) for k in range(12)],
+                                    [(k, 0) for k in range(11)] + [(3, 1)],
+                                    [(k, s) for k in range(12) for s in (0, 1)]],
+                         ids=["one half", "both halves", "every direction", "11 of 12", "center only"])
+def test_level_offsets_are_removed(rng, jumped):
+    """Also where the median test is blind because most directions jumped."""
+    E, h, lam, g = quadratic_stencil(rng)
+    for k, side in jumped:
+        E[2 * k + side] += JUMP
+    out, Ec, res = assemble_gradient(E, h, lam, iteration=0)
+    assert np.allclose(out, g, atol=1e-8) and Ec == -100.0
+    if len(jumped) > 1:
+        assert res.offsets == pytest.approx([JUMP], abs=1e-6 * 5)
+
+
+def test_level_offsets_with_a_large_slope_need_the_previous_gradient(rng):
+    E, h, lam, g = quadratic_stencil(rng)
+    big = rng.normal(scale=0.1, size=len(h))
+    for k in range(len(h)):
+        E[2 * k] += big[k] * h[k]; E[2 * k + 1] -= big[k] * h[k]
+    for k in (1, 5, 7):
+        E[2 * k] += JUMP
+    out, _, _ = assemble_gradient(E, h, lam, g_prev=g + big + 1e-3, iteration=3)
+    assert np.allclose(out, g + big, atol=1e-8)
+
+
+def test_unresolved_jumps_stop_the_run(rng):
+    E, h, lam, g = quadratic_stencil(rng)
+    for k in range(8):
+        E[2 * k] += 3e-5 * (k + 1) ** 1.5         # no two points share a level
+    with pytest.raises(UnresolvedJump, match="not resolved"):
+        assemble_gradient(E, h, lam, iteration=2)
+
+
+def test_offset_is_reported_for_the_center_energy(rng):
+    E, h, lam, g = quadratic_stencil(rng)
+    for k in (1, 2, 3):
+        E[2 * k] += JUMP
+    grad = SubspaceGradient(["H"] * 4, np.eye(12), h, lam, lambda *a: E, log=lambda *a: None)
+    grad(np.zeros((4, 3)))
+    assert grad.offsets == pytest.approx([-JUMP], abs=1e-8)
+    assert corrected_energy(-100.0 + JUMP - 1e-6, -100.0, -1e-6, grad.offsets) == pytest.approx(-100.0 - 1e-6, abs=1e-8)
+    assert corrected_energy(-100.0 - 5e-5, -100.0, -1e-6, grad.offsets) == -100.0 - 5e-5
 
 
 def test_screen_alarm_when_median_is_contaminated(rng):

@@ -17,7 +17,9 @@ class SubspaceGradient:
     e.g. :meth:`trs.execution.StencilEvaluator.evaluate` or a replay.
 
     Calling the object with a geometry (Å) returns ``(g_dir, E_center)``:
-    directional derivatives in Ha/Å and the center energy in Ha.
+    directional derivatives in Ha/Å and the center energy in Ha. ``offsets``
+    holds the energy-level offsets (Ha) last removed from a stencil; the
+    geomeTRIC driver uses them to recognize a jump of the center energy.
     """
     symbols: list
     W: np.ndarray
@@ -31,6 +33,7 @@ class SubspaceGradient:
     n_evaluations: int = 0
     g_prev: np.ndarray = None
     history: list = field(default_factory=list)
+    offsets: list = field(default_factory=list)
 
     @property
     def points_per_gradient(self):
@@ -44,8 +47,11 @@ class SubspaceGradient:
                                           screen=self.screen)
         for msg in screen.messages:
             self.log("  " + msg)
+        if screen.offsets:
+            self.offsets = [abs(o) for o in screen.offsets]
         self.history.append(dict(iteration=self.iteration, x=x.copy(), energies=energies,
-                                 g=g.copy(), repairs=dict(screen.repairs)))
+                                 g=g.copy(), repairs=dict(screen.repairs),
+                                 offsets=list(screen.offsets)))
         self.g_prev = g.copy()
         self.iteration += 1
         self.n_evaluations += len(geoms)

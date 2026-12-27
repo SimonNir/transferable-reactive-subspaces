@@ -102,7 +102,7 @@ trs-plot-convergence path/to/run_directory
 | Module | Content |
 |---|---|
 | `trs.subspace` | path PCA, `d(α)`, `W`, curvatures; Hessian-mode control basis |
-| `trs.fd` | finite-difference steps, stencils and the PNO-branch screen |
+| `trs.fd` | finite-difference steps, stencils, and the screen and repair for PNO energy jumps |
 | `trs.gradient`, `trs.execution` | subspace gradient; local or SLURM single points with warm starts and resume |
 | `trs.backends` | PySCF, ORCA, Molpro |
 | `trs.surrogate` | surrogate TS, Hessian and IRC with PySCF |

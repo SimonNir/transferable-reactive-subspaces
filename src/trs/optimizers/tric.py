@@ -13,18 +13,24 @@ the reported runs set the other values explicitly (``docs/protocol.md``).
     gradient information is computed. ``"confined"`` (default; the legacy name
     ``"decoupled"`` is accepted) makes that block a stiff constant ``ε = 0.2
     Ha/Å²``, decoupled from the retained block before every step and after every
-    update, so steps stay in the subspace (the Claisen runs). ``"surrogate"``
-    keeps the full surrogate Hessian, whose couplings let steps leave the span
-    (the Cope runs and both full-dimensional references).
+    update, so steps stay close to the subspace (the reported Claisen and Cope
+    runs). ``"surrogate"`` keeps the full surrogate Hessian, whose couplings let
+    steps leave the span (both full-dimensional references, and the Cope runs
+    the ESI compares with).
 
 ``trust_cap``
     ``"none"`` (default): geomeTRIC's own trust control.
-    ``"gradient_converged"`` (the Cope runs): once both gradient criteria hold,
+    ``"gradient_converged"`` (Cope d = 13, 37 and reference): once both gradient criteria hold,
     a good step (quality > 0.75) cannot grow the trust radius beyond the
     RMS-displacement threshold, and caps it there. A step on the trust boundary
     can then fail the maximum-displacement criterion indefinitely.
     ``"half_drms"``: the same trigger with the cap at half the threshold; used
     by no reported run.
+
+When the gradient screen has removed an energy-level offset from a stencil
+(``trs.fd.remove_level_offsets``), the center energy can sit on another level
+too. :func:`patch_center_energy` takes that jump out of the energy geomeTRIC
+judges the step by.
 """
 
 import inspect
@@ -170,6 +176,49 @@ def patch_confined_hessian(W, eps_bohr):
     return saved
 
 
+OFFSET_MATCH = 0.20
+"""Relative agreement needed to identify an energy change as a known level offset."""
+
+
+def corrected_energy(energy, previous, expected_change, offsets):
+    """``energy`` without a level offset, if the change since ``previous`` shows one.
+
+    The excess over the predicted change must match one of ``offsets`` (Ha,
+    magnitudes) to within 20 %; otherwise ``energy`` is returned unchanged.
+    """
+    excess = energy - previous - expected_change
+    hits = [o for o in offsets if abs(abs(excess) - o) <= OFFSET_MATCH * o]
+    if not hits:
+        return energy
+    return energy - np.sign(excess) * min(hits, key=lambda o: abs(abs(excess) - o))
+
+
+def patch_center_energy(gradient, log=print):
+    """Take level offsets measured by ``gradient`` out of the energy geomeTRIC uses.
+
+    The trajectory file keeps the calculated energies.
+    """
+    import geometric.optimize as gopt
+
+    saved = {"calcEnergyForce": gopt.Optimizer.calcEnergyForce}
+
+    def calc_energy_force(self):
+        saved["calcEnergyForce"](self)
+        if self.Iteration == 0:
+            return
+        raw = float(self.E)
+        energy = corrected_energy(raw, float(self.Eprev), float(self.expect), gradient.offsets)
+        if energy != raw:
+            self.E = energy
+            self.progress.qm_energies[-1] = energy
+            self.progress.comms[-1] = "Iteration %i Energy % .8f" % (self.Iteration, energy)
+            log(f"[trs] step {self.Iteration}: level offset {raw - energy:+.3e} Ha removed from the energy "
+                f"({raw:.10f} -> {energy:.10f} Ha)")
+
+    gopt.Optimizer.calcEnergyForce = calc_energy_force
+    return saved
+
+
 def patch_hessian_autosave(path):
     """Write the Cartesian Bofill Hessian (Ha/a₀²) to ``path`` after every iteration.
 
@@ -293,6 +342,8 @@ def optimize(start, symbols, W, curvatures, hessian_ang, gradient, output_dir,
         restore(*patches)
         raise ValueError("initial_hessian_bohr_file must differ from the final-Hessian output; copy it first")
     patches.append(patch_hessian_autosave(final_hess))
+    if hasattr(gradient, "offsets"):
+        patches.append(patch_center_energy(gradient, log=log))
     converged = True
     try:
         geometric.optimize.run_optimizer(

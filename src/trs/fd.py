@@ -62,6 +62,9 @@ class ScreenSettings:
     warn_fraction: float = 0.10      # warn when more than this fraction is repaired
     plausibility: float = 5.0        # one-sided slope must stay within this multiple of the
                                      # genuine derivative change since the previous gradient
+    levels: bool = True              # remove measured level offsets (:func:`remove_level_offsets`)
+    residual: float = 5.0e-6         # Ha, allowed |D_k - λ_k h_k²| (or half of |λ_k| h_k², if larger)
+    level_tolerance: float = 1.0e-5  # Ha, largest distance of a point from its level
 
 
 @dataclass
@@ -69,6 +72,11 @@ class ScreenResult:
     repairs: dict = field(default_factory=dict)   # {k: (side, R_k, M_k)}; side +1 keeps E₊
     noted: dict = field(default_factory=dict)     # {k: (R_k, M_k)} flagged, central kept
     messages: list = field(default_factory=list)
+    offsets: list = field(default_factory=list)   # level offsets (Ha) measured on two or more points
+
+
+class UnresolvedJump(RuntimeError):
+    """A stencil holds an energy jump that cannot be assigned; its gradient must not be used."""
 
 
 def screen_triplets(energies, steps, curvatures_ang, g_prev=None, iteration=None,
@@ -144,13 +152,105 @@ def screen_triplets(energies, steps, curvatures_ang, g_prev=None, iteration=None
     return out
 
 
+def residual_limits(steps, curvatures_ang, settings=ScreenSettings()):
+    """Largest ``|D_k - λ_k h_k²|`` (Ha) still taken as smooth, per direction."""
+    return np.maximum(settings.residual, 0.5 * np.abs(curvatures_ang) * steps ** 2)
+
+
+def _assign_levels(x, limits, tol):
+    """Offsets of the levels in ``x`` (d, 2), the displaced-minus-center energies.
+
+    ``x`` has the expected first- and second-order changes removed already, so
+    a smooth stencil is zero everywhere. Returns ``(y, jumped, offsets,
+    single)``: ``y`` is ``x`` without the offsets, ``offsets`` those seen on two
+    or more points and ``single`` that of a level seen once. Raises
+    :class:`UnresolvedJump`.
+    """
+    v = np.sort(x.ravel())
+    groups = np.split(v, np.where(np.diff(v) > tol)[0] + 1)
+    if any(np.ptp(q) > 2 * tol for q in groups):
+        raise UnresolvedJump("the energy levels are not separated")
+    center = np.array([np.median(q) for q in groups])
+    size = np.array([len(q) for q in groups])
+    own = np.abs(center) < tol                     # the level of the stencil center
+    if own.sum() > 1:
+        raise UnresolvedJump("two levels lie near the center energy")
+    level = np.abs(x[:, :, None] - center).argmin(axis=2)
+    jumped = ~own[level]
+    single = jumped & (size[level] == 1)
+    if single.sum() > 1:
+        raise UnresolvedJump(f"{single.sum()} points lie on levels seen only once")
+
+    # An offset is measured where the other half of the pair is on the center's
+    # level: the first-order terms cancel in the sum of the two halves.
+    offset = np.zeros(len(center))
+    for i in np.where(~own & (size > 1))[0]:
+        sums = [x[k, side] + x[k, 1 - side] for k, side in zip(*np.where(level == i))
+                if not jumped[k, 1 - side]]
+        offset[i] = np.median(sums) if sums else center[i]
+    y = x - offset[level]
+    offsets, seen_once = [float(o) for o in offset if o], []
+    for k, side in zip(*np.where(single)):         # seen once: fixed by the known curvature
+        seen_once.append(float(x[k, side] + y[k, 1 - side]))
+        y[k, side] = -y[k, 1 - side]
+    if np.abs(y).max() > tol:
+        raise UnresolvedJump(f"a point lies {np.abs(y).max():.1e} Ha from its level")
+    if np.any(np.abs(y.sum(axis=1)) > limits):
+        raise UnresolvedJump(f"second differences remain off by up to {np.abs(y.sum(axis=1)).max():.1e} Ha")
+    return y, jumped, offsets, seen_once
+
+
+def remove_level_offsets(energies, steps, curvatures_ang, g_prev=None, settings=ScreenSettings()):
+    """Central differences after taking discrete energy offsets out of a stencil.
+
+    A change in the PNO pair classification shifts the correlation energy by a
+    nearly constant amount (about 1.6e-4 Ha in the Cope runs). Each displaced
+    point is assigned to a level relative to the center, the offset of every
+    other level is measured from the second differences, and the ordinary
+    central difference is taken with the offsets removed. Unlike the median
+    test of :func:`screen_triplets`, this works when most directions jumped.
+
+    A displaced energy also contains the slope ``±g_k h_k``. The slope is
+    first taken as zero, which suffices near a stationary point, and then as
+    ``g_prev``. Returns ``(g, info)`` with the number of directions with zero,
+    one and two jumped halves (``halves``), the ``offsets`` in Ha and the
+    offset of a level seen only once (``single``). Raises
+    :class:`UnresolvedJump` if any point cannot be assigned.
+    """
+    s, h = settings, np.asarray(steps, float)
+    d = len(h)
+    curv = np.asarray(curvatures_ang, float) * h ** 2
+    x = np.array([[energies[2 * k] - energies[2 * d], energies[2 * k + 1] - energies[2 * d]]
+                  for k in range(d)]) - 0.5 * curv[:, None]
+    limits = residual_limits(h, curvatures_ang, s)
+    failure = None
+    for slope in [np.zeros(d)] + ([np.asarray(g_prev, float)] if g_prev is not None else []):
+        shift = np.stack([slope * h, -slope * h], axis=1)
+        try:
+            y, jumped, offsets, single = _assign_levels(x - shift, limits, s.level_tolerance)
+        except UnresolvedJump as exc:
+            failure = failure or exc
+            continue
+        g = central_differences(energies, h)
+        moved = jumped.any(axis=1)
+        g[moved] = (slope + (y[:, 0] - y[:, 1]) / (2.0 * h))[moved]
+        n = jumped.sum(axis=1)
+        return g, dict(halves=[int((n == i).sum()) for i in range(3)], offsets=offsets, single=single,
+                       directions=[int(k) for k in np.where(moved)[0]])
+    raise failure
+
+
 def assemble_gradient(energies, steps, curvatures_ang=None, g_prev=None, iteration=None,
                       screen=ScreenSettings()):
     """Directional derivatives (Ha/Å) from one stencil, after the screen.
 
     The screen runs when it is enabled, curvatures are given and the center
-    energy is present; repaired directions use the one-sided difference
-    against the center. Returns ``(g, E_center, ScreenResult)``.
+    energy is present. If any second difference is off by more than
+    :func:`residual_limits`, the level offsets are removed
+    (:func:`remove_level_offsets`). Where that is not possible, one-sided
+    differences are used if the screen repaired every affected direction;
+    otherwise :class:`UnresolvedJump` is raised, so that no optimizer steps on
+    a gradient that contains a jump. Returns ``(g, E_center, ScreenResult)``.
     """
     d = len(steps)
     g = central_differences(energies, steps)
@@ -159,6 +259,28 @@ def assemble_gradient(energies, steps, curvatures_ang=None, g_prev=None, iterati
     if screen.enabled and curvatures_ang is not None and Ec is not None:
         result = screen_triplets(energies, steps, np.asarray(curvatures_ang, float),
                                  g_prev=g_prev, iteration=iteration, settings=screen)
+        if screen.levels:
+            D = np.array([energies[2 * k] + energies[2 * k + 1] - 2.0 * Ec for k in range(d)])
+            curv = np.asarray(curvatures_ang, float) * np.asarray(steps, float) ** 2
+            off = np.where(np.abs(D - curv) > residual_limits(steps, curvatures_ang, screen))[0]
+            if len(off):
+                try:
+                    g_lev, info = remove_level_offsets(energies, steps, curvatures_ang, g_prev, screen)
+                except UnresolvedJump as exc:
+                    left = [int(k) for k in off if k not in result.repairs]
+                    if left:
+                        raise UnresolvedJump(
+                            f"iteration {iteration}: energy jump in directions {left} not resolved ({exc}). "
+                            "Inspect the single points of this stencil.") from exc
+                else:
+                    result.repairs, result.noted = {}, {}
+                    result.offsets = info["offsets"]
+                    result.messages = [
+                        f"[FD-SCREEN] iter {iteration}: level offsets "
+                        + ", ".join(f"{o:+.3e}" for o in info["offsets"] + info["single"]) + " Ha removed; directions with "
+                        "0/1/2 jumped halves: " + "/".join(map(str, info["halves"]))
+                        + f"; largest change {np.abs(g_lev - g).max():.2e} Ha/Ang."]
+                    return g_lev, Ec, result
         for k, (side, R_k, M_k) in sorted(result.repairs.items()):
             old = g[k]
             if side > 0:

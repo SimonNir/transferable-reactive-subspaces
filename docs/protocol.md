@@ -10,6 +10,7 @@ the replay tests (`tests/test_tric_replay.py`).
 | Trust-radius cap after gradient convergence | `TricSettings.trust_cap` | `"none"` (stock geomeTRIC) | `"gradient_converged"`: Cope d = 13, 37 and the Cope reference (it changed the trajectory only in the reference). `"none"`: Cope d = 3 and Claisen |
 | Bohr per Å | `ang_to_bohr` | 1/0.529177210903 | 1.88973 (all) |
 | Geometry check of resumed single points | `StencilEvaluator.resume_check` | `"strict"` | `"off"` |
+| Removal of PNO level offsets | `ScreenSettings.levels` (workflow `"screen": {"levels": ...}`) | `True` | on in Cope d = 13 (offsets removed at steps 3, 5 and 6) and d = 37 (none occurred). The other runs had the one-sided repair only (`False`) |
 | Finite-difference steps | workflow `steps` | `"error_dependent"` | `"fixed"` (0.005 a₀): cyclobutene. `"error_dependent"`: Claisen, Cope |
 
 ## Omitted-space Hessian
@@ -25,6 +26,30 @@ with `ε = 0.2 Ha/Å²`, and before every step and after every Bofill update it
 is reset to `P H P + ε (I − P)`, `P = W Wᵀ`. With `"surrogate"` geomeTRIC
 updates the Hessian unmodified. In both cases steps are taken in internal
 coordinates and are not exactly confined to the span.
+
+## PNO level offsets
+
+PNO pair classifications change discretely with geometry and shift the
+correlation energy, by about 1.6 × 10⁻⁴ Ha in the Cope runs. With
+displacements of 0.3 to 1.8 × 10⁻³ Å, one such shift changes a derivative by
+0.05 to 0.24 Ha/Å.
+
+The screen of `trs.fd.screen_triplets` compares each second difference with the
+median over all directions, so it misses the shifts once most directions have
+one. `trs.fd.remove_level_offsets` therefore groups the displaced energies into
+levels, measures the offset of each level from the second differences and takes
+the central difference without it. It runs whenever a second difference is off
+by more than 5 × 10⁻⁶ Ha (or half the expected value, if that is larger). A
+jump it cannot assign stops the run with `UnresolvedJump` rather than handing
+the optimizer a wrong gradient; the finished single points are kept.
+
+The center energy can change level as well. With geomeTRIC, a change that
+misses the predicted one by a measured offset (within 20 %) is corrected before
+the step is judged. The Cartesian optimizer uses the energies as calculated.
+
+The production code of the reported runs also checked the Hartree–Fock second
+differences and the printed pair counts. The version here uses energies only, so
+that it works with every backend.
 
 ## Trust cap (`"gradient_converged"`)
 
