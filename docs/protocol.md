@@ -10,7 +10,7 @@ the replay tests (`tests/test_tric_replay.py`).
 | Trust-radius cap after gradient convergence | `TricSettings.trust_cap` | `"none"` (stock geomeTRIC) | `"gradient_converged"`: Cope d = 13, 37 and the Cope reference (it acts from steps 5, 4 and 8). `"none"`: Cope d = 3, the Cope Hessian-mode control and Claisen |
 | Bohr per Å | `ang_to_bohr` | 1/0.529177210903 | 1.88973 (all) |
 | Geometry check of resumed single points | `StencilEvaluator.resume_check` | `"strict"` | `"off"` |
-| Removal of PNO level offsets | `ScreenSettings.levels` (workflow `"screen": {"levels": ...}`) | `True` | on in Cope d = 13 (offsets removed at steps 3, 5 and 6) and d = 37 (none occurred). The other runs had the one-sided repair only (`False`) |
+| Removal of PNO level offsets | `ScreenSettings.levels` (workflow `"screen": {"levels": ...}`) | `True` | on in Cope d = 13 (offsets at steps 3, 5 and 6, see below) and d = 37 (none within a gradient). The other runs had the one-sided repair only (`False`) |
 | Finite-difference steps | workflow `steps` | `"error_dependent"` | `"fixed"` (0.005 a₀): cyclobutene. `"error_dependent"`: Claisen, Cope |
 
 ## Omitted-space Hessian
@@ -49,7 +49,13 @@ the step is judged. The Cartesian optimizer uses the energies as calculated.
 
 The production code of the reported runs also checked the Hartree–Fock second
 differences and the printed pair counts. The version here uses energies only, so
-that it works with every backend.
+that it works with every backend. The production code also kept the one-sided
+differences of the screen where these had resolved every jump, as at steps 3, 5
+and 6 of Cope d = 13 and in the final gradient of the full-dimensional
+correction. It removed the measured offsets in the first gradient of the
+correction, where the screen had not. The version here removes the offsets in
+both cases. For Cope d = 13 the two choices differ by at most 3 × 10⁻⁴ Ha/a₀ in
+the gradient of any atom.
 
 ## Trust cap (`"gradient_converged"`)
 

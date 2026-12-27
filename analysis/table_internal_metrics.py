@@ -74,7 +74,7 @@ def geometric(data, system, runs, full):
         _, f, e, x = final(data / "03_trs_optimizations" / name)
         if k == 0:
             # Metrics at the surrogate saddle as stored; its energy was computed at f[0], the
-            # same geometry after geomeTRIC's Bohr round trip (2 ppm smaller, see BUGS B9).
+            # same geometry after geomeTRIC's Bohr round trip (2 ppm smaller).
             start = read_xyz(data / "03_trs_optimizations" / name / "geometric_run/saddle_aligned.xyz")[1][0]
             rows.append(row(system, "B3LYP geometry", "", e[0], e_ref, sym, start, ref, 1))
         rows.append(row(system, name, d, e[-1], e_ref, sym, x, ref, len(e) * (2 * d + 1)))

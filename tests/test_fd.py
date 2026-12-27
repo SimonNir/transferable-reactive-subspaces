@@ -128,6 +128,18 @@ def test_unresolved_jumps_stop_the_run(rng):
         assemble_gradient(E, h, lam, iteration=2)
 
 
+def test_both_halves_moved_is_never_repaired_one_sided(rng):
+    """First gradient with large slopes: the levels cannot be assigned and there is no previous
+    gradient, so the screen alone would keep one half of a direction where both jumped."""
+    E, h, lam, g = quadratic_stencil(rng)
+    for k, slope in ((1, 3e-5), (2, -6e-5)):      # Ha, well above the level tolerance
+        E[2 * k] += slope; E[2 * k + 1] -= slope
+    E[2 * 4] += JUMP; E[2 * 4 + 1] += JUMP
+    assert 4 in screen_triplets(E, h, lam).repairs
+    with pytest.raises(UnresolvedJump, match=r"\[4\]"):
+        assemble_gradient(E, h, lam, iteration=0)
+
+
 def test_offset_is_reported_for_the_center_energy(rng):
     E, h, lam, g = quadratic_stencil(rng)
     for k in (1, 2, 3):

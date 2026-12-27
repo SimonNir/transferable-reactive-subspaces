@@ -240,6 +240,16 @@ def remove_level_offsets(energies, steps, curvatures_ang, g_prev=None, settings=
     raise failure
 
 
+def _both_halves_moved(energies, k, d):
+    """True if both displaced points of direction ``k`` left the center's level.
+
+    A one-sided difference is then wrong on either side. After a single jump
+    the other half stays close to the center energy.
+    """
+    plus, minus = energies[2 * k] - energies[2 * d], energies[2 * k + 1] - energies[2 * d]
+    return plus * minus > 0 and min(abs(plus), abs(minus)) > 0.25 * abs(plus + minus)
+
+
 def assemble_gradient(energies, steps, curvatures_ang=None, g_prev=None, iteration=None,
                       screen=ScreenSettings()):
     """Directional derivatives (Ha/Å) from one stencil, after the screen.
@@ -248,7 +258,8 @@ def assemble_gradient(energies, steps, curvatures_ang=None, g_prev=None, iterati
     energy is present. If any second difference is off by more than
     :func:`residual_limits`, the level offsets are removed
     (:func:`remove_level_offsets`). Where that is not possible, one-sided
-    differences are used if the screen repaired every affected direction;
+    differences are used if the screen repaired every affected direction and
+    none of them has both halves on another level;
     otherwise :class:`UnresolvedJump` is raised, so that no optimizer steps on
     a gradient that contains a jump. Returns ``(g, E_center, ScreenResult)``.
     """
@@ -267,7 +278,8 @@ def assemble_gradient(energies, steps, curvatures_ang=None, g_prev=None, iterati
                 try:
                     g_lev, info = remove_level_offsets(energies, steps, curvatures_ang, g_prev, screen)
                 except UnresolvedJump as exc:
-                    left = [int(k) for k in off if k not in result.repairs]
+                    left = [int(k) for k in off
+                            if k not in result.repairs or _both_halves_moved(energies, k, d)]
                     if left:
                         raise UnresolvedJump(
                             f"iteration {iteration}: energy jump in directions {left} not resolved ({exc}). "
