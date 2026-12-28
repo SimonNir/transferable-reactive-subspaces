@@ -71,10 +71,10 @@ resources (`trs.slurm.SlurmSettings`).
 |---|---|---|
 | `hf`, a DFT functional, `mp2`, `ccsd`, `casscf` | yes (PySCF and others) | testing only; an ordinary optimizer is cheaper |
 | `ccsd(t)` | yes for canonical CCSD(T) (PySCF, CFOUR and others) | useful when gradients are too expensive in memory |
-| `nevpt2` (needs `ncas`, `nelecas`) | no | a natural target |
+| `nevpt2` (needs `ncas`, `nelecas`) | unavailable in many implementations | a natural target when gradients are unavailable |
 
 Local-correlation CCSD(T) (DLPNO in ORCA, PNO in Molpro) is the other natural
-target; the paper uses both. For `casscf` and `nevpt2`, check that the active
+target. The paper uses PNO-LCCSD(T). For `casscf` and `nevpt2`, check that the active
 space stays the same across the stencil (warm start helps); a change of active
 space shows up as a discontinuous energy. PySCF's `ccsd(t)` and `mp2` freeze
 the chemical core by default (`frozen_core`).

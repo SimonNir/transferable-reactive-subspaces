@@ -4,7 +4,7 @@
 
 **1. Surrogate pathway.** A cheap method (B3LYP, CASSCF) supplies an IRC or
 NEB path, its transition state (TS) and a Hessian at that TS. The path frames
-are Kabsch-aligned to the surrogate TS, and the TS itself is included once.
+are Kabsch-aligned to the mean geometry of the unaligned frames, and the TS itself is included once.
 
 **2. Transferable reactive subspace (TRS).** Principal component analysis of
 the aligned Cartesian frames gives directions `v_k` with amplitudes `σ_k`
