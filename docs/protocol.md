@@ -7,11 +7,11 @@ also set explicitly in the example configurations and in the replay tests
 
 | Item | Option | Default | Reported runs |
 |---|---|---|---|
-| Optimizer Hessian in the omitted space | `TricSettings.omitted_hessian` | `"confined"` | `"confined"`: Claisen d = 14, 23, 31 and Cope d = 3, 13, 37. `"surrogate"`: both full-dimensional references, the Cope runs the ESI compares with (`cope_d*_coupled` in the data archive) and the Cope Hessian-mode control |
+| Optimizer Hessian in the omitted space | `TricSettings.omitted_hessian` | `"confined"` | `"confined"`: Claisen d = 14, 23, 31, Cope d = 3, 13, 37 and the Cope Hessian-mode control. `"surrogate"`: both full-dimensional references and the Cope runs the ESI compares with (`*_coupled` in the data archive) |
 | Trust-radius cap after gradient convergence | `TricSettings.trust_cap` | `"none"` (stock geomeTRIC) | `"gradient_converged"`: Cope d = 13, 37 and the Cope reference (it acts from steps 5, 4 and 8). `"none"`: Cope d = 3, the Cope Hessian-mode control and Claisen |
 | Bohr per Å | `ang_to_bohr` | 1/0.529177210903 | 1.88973 (all) |
 | Geometry check of resumed single points | `StencilEvaluator.resume_check` | `"strict"` | `"off"` |
-| Removal of PNO level offsets | `ScreenSettings.levels` (workflow `"screen": {"levels": ...}`) | `True` | on in Cope d = 13 (offsets at steps 3, 5 and 6, see below) and d = 37 (none within a gradient). The other runs had the one-sided repair only (`False`) |
+| Removal of PNO level offsets | `ScreenSettings.levels` (workflow `"screen": {"levels": ...}`) | `True` | on in Cope d = 13 (offsets at steps 3, 5 and 6, see below), d = 37 (none within a gradient) and the Hessian-mode control (steps 3, 4 and 5). The other runs had the one-sided repair only (`False`) |
 | Finite-difference steps | workflow `steps` | `"error_dependent"` | `"fixed"` (0.005 a₀): cyclobutene. `"error_dependent"`: Claisen, Cope |
 
 ## Omitted-space Hessian
@@ -57,11 +57,12 @@ also checked the Hartree–Fock second differences and the pair counts printed b
 Molpro. This version uses only the energies, so that it works with every backend.
 
 Second, when one-sided differences had already resolved every jump, the earlier
-code kept them. This was the case at steps 3, 5, and 6 of Cope d = 13 and in the
-final gradient of the full-dimensional correction. It removed the measured offsets
-only in the first gradient of the correction, where the one-sided differences were
-not sufficient. This version removes the offsets in both cases. For Cope d = 13,
-this changes the gradient on any atom by at most 3 × 10⁻⁴ Ha/a₀.
+code kept them. This was the case at steps 3, 5, and 6 of Cope d = 13, at steps
+3, 4, and 5 of the Hessian-mode control, and in the final gradient of the full-
+dimensional correction. It removed the measured offsets only in the first
+gradient of the correction, where the one-sided differences were not sufficient.
+This version removes the offsets in both cases. For Cope d = 13, this changes
+the gradient on any atom by at most 3 × 10⁻⁴ Ha/a₀.
 
 ## Trust cap (`"gradient_converged"`)
 
