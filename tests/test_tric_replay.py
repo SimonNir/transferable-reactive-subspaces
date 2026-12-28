@@ -44,7 +44,7 @@ def same_steps(stored, replayed, keys=("drms", "dmax", "trust", "grms", "gmax", 
 
 
 def run_replay(tmp_path, seg, settings, grads=None, start=None, W=None, H0=None, tol=1e-9, rigid=False, n=None,
-               energies=None, frames=None, offsets=()):
+               energies=None, frames=None, offsets=(), log=lambda *a: None):
     """Replay ``grads`` at ``frames`` (default: the segment's own); returns ``(result, points, log steps)``."""
     grads = seg.gradients_bohr if grads is None else grads
     n = n or len(grads)
@@ -54,7 +54,7 @@ def run_replay(tmp_path, seg, settings, grads=None, start=None, W=None, H0=None,
     res, pts = replay_geometric(seg.start if start is None else start, seg.symbols,
                                 (seg.frames if frames is None else frames)[:n],
                                 (seg.energies if energies is None else energies)[:n], grads[:n], out, settings,
-                                hess, W=W, tolerance=tol, rigid=rigid, log=lambda *a: None,
+                                hess, W=W, tolerance=tol, rigid=rigid, log=log,
                                 offsets=offsets)
     return res, pts, read_geometric_steps(out / "geometric_opt.log")
 
@@ -144,6 +144,31 @@ def test_trust_cap_acts_in_the_reported_cope_runs(tmp_path, name, first):
     assert res.notes and f"point {first}:" in res.notes[0]
 
 
+@pytest.mark.parametrize("name, act", [("cope_d3", None), ("cope_d13", 5), ("cope_d37", 4)])
+def test_auto_trust_cap_reproduces_the_reported_cope_runs(tmp_path, name, act):
+    """``"auto"`` picks the reported rule: off for d = 3, whose starting gradient is converged."""
+    seg, W = Segment(name), subspace("cope", COPE[name][0]).W
+    lines = []
+    out = run_replay(tmp_path, seg, cope_settings(trust_cap="auto"), W=W,
+                     offsets=getattr(seg, "level_offsets", ()), log=lines.append)
+    check_exact(tmp_path, seg, *out)
+    text = "\n".join(map(str, lines))
+    assert ("trust cap: off" in text) == (act is None)
+    assert (f"trust cap acts from step {act}:" in text) if act else ("trust cap acts" not in text)
+
+
+def test_auto_trust_cap_is_on_in_cope_full(tmp_path):
+    """The capped reference segment is followed to its end, as with the explicit setting."""
+    seg, logs = Segment("cope_full"), []
+    for cap in ("gradient_converged", "auto"):
+        (tmp_path / cap).mkdir()
+        res, pts, log = run_replay(tmp_path / cap, seg, cope_settings(trust_cap=cap, omitted_hessian="surrogate"),
+                                   start=surrogate_ts("cope"), tol=1e-4, rigid=True)
+        assert res.converged and not res.notes
+        logs.append(log)
+    same_steps(*logs)
+
+
 def test_trust_cap_never_bound_in_coupled_cope_d13(tmp_path):
     seg = Segment("cope_d13_coupled")
     res, pts, log = run_replay(tmp_path, seg, cope_settings(trust_cap="none", omitted_hessian="surrogate"))
@@ -161,7 +186,7 @@ def test_trust_cap_bound_in_cope_full(tmp_path):
 
 def test_patches_are_removed_after_a_run(tmp_path):
     import geometric.optimize as gopt
-    names = ("evaluateStep", "optimize_step", "UpdateHessian", "calcEnergyForce")
+    names = ("evaluateStep", "prepareFirstStep", "optimize_step", "UpdateHessian", "calcEnergyForce")
     before = [getattr(gopt.Optimizer, n) for n in names]
     run_replay(tmp_path, Segment("claisen_d23"), claisen_settings(trust_cap="half_drms"),
                W=subspace("claisen", 1e-4).W, tol=np.inf)

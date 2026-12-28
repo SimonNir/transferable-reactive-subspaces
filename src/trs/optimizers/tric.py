@@ -19,8 +19,10 @@ the reported runs set the other values explicitly (``docs/protocol.md``).
     the ESI compares with).
 
 ``trust_cap``
-    ``"none"`` (default): geomeTRIC's own trust control.
-    ``"gradient_converged"`` (Cope d = 13, 37 and reference): once both gradient criteria hold,
+    ``"none"`` (default): geomeTRIC's own trust control (the reported Claisen runs).
+    ``"auto"`` (the rule of the reported Cope runs): no cap if the starting geometry
+    already meets both gradient criteria, ``"gradient_converged"`` otherwise.
+    ``"gradient_converged"``: once both gradient criteria hold,
     a good step (quality > 0.75) cannot grow the trust radius beyond the
     RMS-displacement threshold, and caps it there. A step on the trust boundary
     can then fail the maximum-displacement criterion indefinitely.
@@ -58,7 +60,7 @@ class TricSettings:
     disp_max: float = 9.53e-4               # Å
     energy: float = 1e-5                    # Ha
     omitted_hessian: str = "confined"       # "confined" | "surrogate"
-    trust_cap: str = "none"                 # "none" | "gradient_converged" | "half_drms"
+    trust_cap: str = "none"                 # "none" | "auto" | "gradient_converged" | "half_drms"
     ang_to_bohr: float = ANG_TO_BOHR        # LEGACY_ANG_TO_BOHR reproduces reported runs
 
     def __post_init__(self):
@@ -66,7 +68,7 @@ class TricSettings:
             self.omitted_hessian = "confined"
         if self.omitted_hessian not in ("confined", "surrogate"):
             raise ValueError(f"omitted_hessian must be 'confined' or 'surrogate', not {self.omitted_hessian!r}")
-        if self.trust_cap not in ("none", "gradient_converged", "half_drms"):
+        if self.trust_cap not in ("none", "auto", "gradient_converged", "half_drms"):
             raise ValueError(f"unknown trust_cap {self.trust_cap!r}")
         if self.trust_min is None:
             self.trust_min = 1e-4 / self.ang_to_bohr
@@ -110,7 +112,8 @@ def _capped_branch(factor):
         "        elif step_state == StepState.Good:\n"
         "            new_trust = min(params.tmax, np.sqrt(2)*self.trust)\n"
         "            grad_converged = Converged_grms and Converged_gmax\n"
-        "            if grad_converged:\n"
+        "            if grad_converged and self._trs_cap_on:\n"
+        f"                if new_trust > {cap}: _trs_cap_acts(self)\n"
         f"                new_trust = min(new_trust, {cap})\n"
         "            if new_trust > self.trust: self.trustprint = \"\\x1b[92m+\\x1b[0m\"\n"
         "            elif new_trust < self.trust: self.trustprint = \"\\x1b[91m-\\x1b[0m\"\n"
@@ -124,13 +127,15 @@ def patch_trust_cap(rule, log=print):
     ``Optimizer.evaluateStep`` updates the trust radius inline, so its source
     is edited at the one 'Good step' branch and recompiled in geomeTRIC's own
     namespace. Fails loudly if that branch is not found (geomeTRIC changed).
+    ``"auto"`` decides once, from the gradient at the starting geometry.
     """
     import geometric.optimize as gopt
 
     if rule == "none":
         return {}
-    factor = {"gradient_converged": 1.0, "half_drms": 0.5}[rule]
-    saved = {"evaluateStep": gopt.Optimizer.evaluateStep}
+    factor = {"auto": 1.0, "gradient_converged": 1.0, "half_drms": 0.5}[rule]
+    saved = {"evaluateStep": gopt.Optimizer.evaluateStep,
+             "prepareFirstStep": gopt.Optimizer.prepareFirstStep}
     src = inspect.getsource(gopt.Optimizer.evaluateStep)
     if _GOOD_BRANCH not in src:
         raise RuntimeError("geomeTRIC Optimizer.evaluateStep has changed; trust-cap patch not applied")
@@ -138,12 +143,30 @@ def patch_trust_cap(rule, log=print):
     src = src.replace(_GOOD_BRANCH, new_branch, 1).replace(
         "    def evaluateStep(self):", "def _patched_evaluateStep(self):", 1)
     fname = f"<trs_trust_cap:{rule}>"
-    ns = dict(vars(gopt))
+
+    def prepare(self):
+        saved["prepareFirstStep"](self)
+        self._trs_cap_on, self._trs_cap_reported = True, False
+        if rule == "auto":
+            rms, largest = self.calcGradNorm()
+            self._trs_cap_on = not (rms < self.params.Convergence_grms and largest < self.params.Convergence_gmax)
+            log("[trs] trust cap: " + ("on once the gradient converges" if self._trs_cap_on else
+                                       "off, the starting gradient already meets both criteria"))
+
+    def report(self):
+        if not self._trs_cap_reported:
+            log(f"[trs] trust cap acts from step {self.Iteration + 1}: both gradient criteria are met, so the "
+                f"trust radius is held at {'half ' if factor == 0.5 else ''}the RMS-displacement threshold")
+            self._trs_cap_reported = True
+
+    ns = dict(vars(gopt), _trs_cap_acts=report)
     exec(compile(src, fname, "exec"), ns)
     linecache.cache[fname] = (len(src), None, src.splitlines(True), fname)
     gopt.Optimizer.evaluateStep = ns["_patched_evaluateStep"]
     if new_branch.strip() not in inspect.getsource(gopt.Optimizer.evaluateStep):
+        gopt.Optimizer.evaluateStep = saved["evaluateStep"]
         raise RuntimeError("trust-cap patch could not be verified on the installed method")
+    gopt.Optimizer.prepareFirstStep = prepare
     log(f"[trs] geomeTRIC trust rule: {rule}")
     return saved
 

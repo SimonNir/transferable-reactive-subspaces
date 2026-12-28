@@ -64,18 +64,37 @@ gradient of the correction, where the one-sided differences were not sufficient.
 This version removes the offsets in both cases. For Cope d = 13, this changes
 the gradient on any atom by at most 3 × 10⁻⁴ Ha/a₀.
 
-## Trust cap (`"gradient_converged"`)
+## Trust cap
 
-geomeTRIC grows the trust radius by √2 after a good step (quality > 0.75).
-With the cap, once both gradient criteria hold, a good step sets the trust
-radius to at most the RMS-displacement threshold. A step that lands on the
-trust boundary then has an RMS displacement close to the threshold and a
-maximum displacement about 1.6–1.8 times larger (Cope), above the
-maximum-displacement threshold (1.5 times the RMS threshold). Such a step
-cannot satisfy both displacement criteria; convergence then needs a step
-shorter than the trust radius or a poor step that halves it.
-`"half_drms"` caps at half the RMS threshold instead, so that boundary steps
-satisfy both criteria. No reported run used it.
+geomeTRIC grows the trust radius by √2 after a good step (quality > 0.75). With
+the cap (`"gradient_converged"`), once both gradient criteria hold, a good step
+sets the trust radius to at most the RMS-displacement threshold. A step that
+lands on the trust boundary then has an RMS displacement close to the threshold
+and a maximum displacement about 1.6–1.8 times larger (Cope), above the
+maximum-displacement threshold (1.5 times the RMS threshold). Such a step cannot
+satisfy both displacement criteria; convergence then needs a step shorter than
+the trust radius or a poor step that halves it. `"half_drms"` caps at half the
+RMS threshold instead, so that boundary steps satisfy both criteria. No reported
+run used it.
+
+The cap keeps a run with a converged gradient from continuing with ever longer
+steps along soft coordinates. If the starting geometry already meets both gradient
+criteria, a converged gradient does not indicate progress, and the cap would hold
+every step at the threshold. `"auto"` applies the rule of the reported Cope runs:
+it checks the gradient once, at the starting geometry, and uses no cap if both
+criteria are met there and `"gradient_converged"` otherwise. A run restarted from
+a later geometry repeats the check there, so set the rule explicitly when
+continuing a run. The program output states the choice and the step at which the
+cap first acts.
+
+We recommend `"auto"` for flexible molecules with very soft coordinates, such as
+the Cope system, where the 37-dimensional run needs 1050 evaluations without the
+cap and 450 with it. The default is `"none"` because the cap also shortens the last
+steps of well-behaved optimizations. In the laptop example it raises the number of
+gradients from 6 to 7 for the d = 5 run and stops the full-space reference about
+0.006 kcal/mol from its uncapped endpoint. Because the cap limits the
+displacements that the convergence criteria test, the gradient criteria are the
+more stringent evidence of convergence in a capped run.
 
 ## Convergence measures
 
