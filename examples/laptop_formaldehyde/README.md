@@ -1,8 +1,9 @@
 # Laptop example: H₂CO → HCOH with PySCF
 
-The whole pipeline with open-source software only: an HF/3-21G surrogate (TS,
-Hessian, IRC, made by `trs.surrogate`), the path subspace, and a CCSD(T)/cc-pVDZ
-TS refinement with numerical gradients.
+This example runs the full workflow using only open-source software. An HF/3-21G
+calculation provides the surrogate TS, Hessian, and IRC (through `trs.surrogate`),
+and the TS is then refined with CCSD(T)/cc-pVDZ numerical gradients in the
+resulting subspace.
 
 ```bash
 pip install -e ".[pyscf]"
@@ -22,18 +23,17 @@ About 2 minutes on 8 cores (the surrogate takes 10 s).
 
 The surrogate TS itself is 0.021 Å from the full-space CCSD(T) TS.
 
-## What it shows, and what it does not
+## Notes on the results
 
-It shows the mechanics: how the three surrogate files are made, how d follows
-from α, and how the target level is only ever asked for energies.
+The example is meant to show how the workflow fits together, and the molecule is
+too small for a real saving. It has six internal degrees of freedom, and d = 5
+already includes all of the in-plane ones. The remaining out-of-plane gradient is
+zero by symmetry because the reaction is planar. The savings in the paper come from
+larger molecules, where d is much smaller than 3N − 6.
 
-It does not show the method's savings. The molecule has six internal degrees of
-freedom; d = 5 keeps all in-plane ones (the reaction is planar, so the sixth,
-out-of-plane, gradient is zero by symmetry) and saves little. Savings come from
-larger molecules, where d stays far below 3N − 6 (see the paper).
-
-It also shows a limit. When the truncation is severe (d = 3 here), geomeTRIC's
-trust-restricted steps in internal coordinates still move partly outside the
-subspace, where the gradient is not measured, and the run can drift without
-converging. The Cartesian optimizer (`"optimizer": "cartesian"`) keeps every
-step inside the subspace. Check the loss of accuracy against a smaller α.
+The d = 3 results show what can happen when too few directions are kept. geomeTRIC
+takes its steps in internal coordinates, so the geometry can still move slightly
+outside the subspace, where the gradient is not measured, and the optimization may
+not converge. The Cartesian optimizer (`"optimizer": "cartesian"`) stays inside the
+subspace and does converge here, but with an error of 0.44 kcal/mol. We recommend
+repeating a calculation with a smaller α to check how much accuracy is lost.

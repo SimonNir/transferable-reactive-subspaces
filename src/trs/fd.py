@@ -261,7 +261,9 @@ def assemble_gradient(energies, steps, curvatures_ang=None, g_prev=None, iterati
     differences are used if the screen repaired every affected direction and
     none of them has both halves on another level;
     otherwise :class:`UnresolvedJump` is raised, so that no optimizer steps on
-    a gradient that contains a jump. Returns ``(g, E_center, ScreenResult)``.
+    a gradient with a jump known to be unresolved. The check uses energies only
+    and can fail on steep slopes; see "PNO level offsets" in ``docs/protocol.md``.
+    Returns ``(g, E_center, ScreenResult)``.
     """
     d = len(steps)
     g = central_differences(energies, steps)

@@ -10,7 +10,7 @@ are Kabsch-aligned to the surrogate TS, and the TS itself is included once.
 the aligned Cartesian frames gives directions `v_k` with amplitudes `σ_k`
 (singular values, not variances). The retained dimension is
 
-    d(α) = #{k : σ_k / σ_0 ≥ α}
+    d(α) = #{k : σ_k / σ_1 ≥ α}
 
 (the figure numbers the components from 1). The `d` components are rotated
 into the eigenbasis of the surrogate Hessian restricted to them,

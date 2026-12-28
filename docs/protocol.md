@@ -1,8 +1,9 @@
-# Protocol details that differ between the reported runs
+# Settings used in the paper
 
-Defaults are for new calculations. The reported runs used other values in some
-places; each is an explicit option, set in the example configurations and in
-the replay tests (`tests/test_tric_replay.py`).
+The package defaults are what we recommend for new calculations. Some of the
+calculations in the paper used different settings, which are listed here. They are
+also set explicitly in the example configurations and in the replay tests
+(`tests/test_tric_replay.py`).
 
 | Item | Option | Default | Reported runs |
 |---|---|---|---|
@@ -39,23 +40,28 @@ median over all directions, so it misses the shifts once most directions have
 one. `trs.fd.remove_level_offsets` therefore groups the displaced energies into
 levels, measures the offset of each level from the second differences and takes
 the central difference without it. It runs whenever a second difference is off
-by more than 5 × 10⁻⁶ Ha (or half the expected value, if that is larger). A
-jump it cannot assign stops the run with `UnresolvedJump` rather than handing
-the optimizer a wrong gradient; the finished single points are kept.
+by more than 5 × 10⁻⁶ Ha (or half the expected value, if that is larger). If a
+jump cannot be assigned, the run stops with `UnresolvedJump` and the finished
+single points are kept. This check uses only the energies, so it is not
+infallible: a steep slope can occasionally be mistaken for a jump, and equal and
+opposite jumps in one direction are not detected. We recommend inspecting any
+gradient for which the log reports a jump. For the calculations in the paper,
+offsets were removed only where Molpro's pair counts confirmed the jump.
 
 The center energy can change level as well. With geomeTRIC, a change that
 misses the predicted one by a measured offset (within 20 %) is corrected before
 the step is judged. The Cartesian optimizer uses the energies as calculated.
 
-The production code of the reported runs also checked the Hartree–Fock second
-differences and the printed pair counts. The version here uses energies only, so
-that it works with every backend. The production code also kept the one-sided
-differences of the screen where these had resolved every jump, as at steps 3, 5
-and 6 of Cope d = 13 and in the final gradient of the full-dimensional
-correction. It removed the measured offsets in the first gradient of the
-correction, where the screen had not. The version here removes the offsets in
-both cases. For Cope d = 13 the two choices differ by at most 3 × 10⁻⁴ Ha/a₀ in
-the gradient of any atom.
+The code we used for the paper differed from this version in two ways. First, it
+also checked the Hartree–Fock second differences and the pair counts printed by
+Molpro. This version uses only the energies, so that it works with every backend.
+
+Second, when one-sided differences had already resolved every jump, the earlier
+code kept them. This was the case at steps 3, 5, and 6 of Cope d = 13 and in the
+final gradient of the full-dimensional correction. It removed the measured offsets
+only in the first gradient of the correction, where the one-sided differences were
+not sufficient. This version removes the offsets in both cases. For Cope d = 13,
+this changes the gradient on any atom by at most 3 × 10⁻⁴ Ha/a₀.
 
 ## Trust cap (`"gradient_converged"`)
 
