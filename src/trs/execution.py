@@ -38,6 +38,14 @@ def read_input_geometry(path):
     return np.array([[float(v) for v in r[1:4]] for r in rows])
 
 
+class StencilEnergies(dict):
+    """``{index: energy}``; ``diagnostics`` holds ``{index: backend.parse_diagnostics(...)}`` where available."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.diagnostics = {}
+
+
 @dataclass
 class StencilEvaluator:
     """Runs stencils through a backend, locally or as SLURM job arrays.
@@ -98,7 +106,14 @@ class StencilEvaluator:
         n = len(geoms)
         center = n - 1
         warm = self.warm_start and with_center
-        energies, work_dirs = {}, {}
+        energies, work_dirs = StencilEnergies(), {}
+
+        def read(i, out):
+            energies[i] = b.parse_energy(out)
+            found = b.parse_diagnostics(out) if hasattr(b, "parse_diagnostics") else None
+            if found is not None:
+                energies.diagnostics[i] = found
+
         guess_store = os.path.join(base_dir, f"latest_orbitals.{b.guess_extension}")
         guess_local = f"guess.{b.guess_extension}"
 
@@ -118,7 +133,7 @@ class StencilEvaluator:
                          f"({'warm start' if have else 'cold start'})")
                 orbital = b.dump_name or f"sp.{b.guess_extension}"
                 self._run(iter_dir, n, [center], ("sp.out", "sp.property.txt", orbital))
-            energies[center] = b.parse_energy(cout)
+            read(center, cout)
             harvest = os.path.join(cdir, b.dump_name or f"sp.{b.guess_extension}")
             if os.path.exists(harvest):
                 shutil.copy2(harvest, guess_store)
@@ -147,7 +162,7 @@ class StencilEvaluator:
         for i, wdir in work_dirs.items():
             out = os.path.join(wdir, "sp.out")
             try:
-                energies[i] = b.parse_energy(out)
+                read(i, out)
             except RuntimeError as exc:
                 raise RuntimeError(f"iter {iteration} point {i}: {exc}") from exc
             b.cleanup(wdir)

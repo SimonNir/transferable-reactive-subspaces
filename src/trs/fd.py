@@ -62,9 +62,15 @@ class ScreenSettings:
     warn_fraction: float = 0.10      # warn when more than this fraction is repaired
     plausibility: float = 5.0        # one-sided slope must stay within this multiple of the
                                      # genuine derivative change since the previous gradient
-    levels: bool = True              # remove measured level offsets (:func:`remove_level_offsets`)
+    levels: bool = True              # assign the energies to levels (:func:`remove_level_offsets`)
+    offset_derivative: str = "one_sided"  # derivative where one half is offset: "one_sided" (from the
+                                     # other half, as in the reported runs) or "subtract" (central
+                                     # difference after subtracting the measured offset)
     residual: float = 5.0e-6         # Ha, allowed |D_k - λ_k h_k²| (or half of |λ_k| h_k², if larger)
     level_tolerance: float = 1.0e-5  # Ha, largest distance of a point from its level
+    validate: bool = True            # check HF energies and pair counts if the backend reports them
+    opposite: float = 3.0e-5         # Ha, unexplained (E₊ - E₋)/2 that triggers the level assignment
+                                     # when the pair counts of both halves changed
 
 
 @dataclass
@@ -77,6 +83,10 @@ class ScreenResult:
 
 class UnresolvedJump(RuntimeError):
     """A stencil holds an energy jump that cannot be assigned; its gradient must not be used."""
+
+
+class _DifferentOffsets(UnresolvedJump):
+    """Both halves of a direction are offset, by different amounts: no one-sided difference is valid."""
 
 
 def screen_triplets(energies, steps, curvatures_ang, g_prev=None, iteration=None,
@@ -201,23 +211,33 @@ def _assign_levels(x, limits, tol):
 
 
 def remove_level_offsets(energies, steps, curvatures_ang, g_prev=None, settings=ScreenSettings()):
-    """Central differences after taking discrete energy offsets out of a stencil.
+    """Derivatives of a stencil whose energies lie on different levels.
 
     A change in the PNO pair classification shifts the correlation energy by a
     nearly constant amount (about 1.6e-4 Ha in the Cope runs). Each displaced
-    point is assigned to a level relative to the center, the offset of every
-    other level is measured from the second differences, and the ordinary
-    central difference is taken with the offsets removed. Unlike the median
+    point is assigned to a level relative to the center, and the offset of every
+    other level is measured from the second differences. Unlike the median
     test of :func:`screen_triplets`, this works when most directions jumped.
+
+    With ``settings.offset_derivative = "one_sided"``, a direction with one
+    offset half is differentiated from the center and the other half. Where both
+    halves have the same offset, it cancels and the central difference is kept;
+    two different offsets raise :class:`UnresolvedJump`. With ``"subtract"``, the
+    central difference is taken after subtracting the measured offsets, which
+    also covers that last case but carries the scatter of the offsets (about
+    1e-6 Ha) into the derivative.
 
     A displaced energy also contains the slope ``±g_k h_k``. The slope is
     first taken as zero, which suffices near a stationary point, and then as
-    ``g_prev``. Returns ``(g, info)`` with the number of directions with zero,
-    one and two jumped halves (``halves``), the ``offsets`` in Ha and the
+    ``g_prev``. Returns ``(g, info)`` with the stencil indices of the offset
+    points (``points``), the number of directions with zero, one and two jumped
+    halves (``halves``), the ``offsets`` in Ha and the
     offset of a level seen only once (``single``). Raises
     :class:`UnresolvedJump` if any point cannot be assigned.
     """
     s, h = settings, np.asarray(steps, float)
+    if s.offset_derivative not in ("one_sided", "subtract"):
+        raise ValueError(f"offset_derivative must be 'one_sided' or 'subtract', not {s.offset_derivative!r}")
     d = len(h)
     curv = np.asarray(curvatures_ang, float) * h ** 2
     x = np.array([[energies[2 * k] - energies[2 * d], energies[2 * k + 1] - energies[2 * d]]
@@ -228,14 +248,27 @@ def remove_level_offsets(energies, steps, curvatures_ang, g_prev=None, settings=
         shift = np.stack([slope * h, -slope * h], axis=1)
         try:
             y, jumped, offsets, single = _assign_levels(x - shift, limits, s.level_tolerance)
+            if s.offset_derivative == "one_sided":
+                apart = np.abs((x - shift)[:, 0] - (x - shift)[:, 1]) > 2 * s.level_tolerance
+                bad = [int(k) for k in np.where(jumped.all(axis=1) & apart)[0]]
+                if bad:
+                    raise _DifferentOffsets(f"the two halves of directions {bad} have different offsets; "
+                                            "offset_derivative='subtract' covers this case")
         except UnresolvedJump as exc:
-            failure = failure or exc
+            if failure is None or isinstance(exc, _DifferentOffsets):
+                failure = exc
             continue
         g = central_differences(energies, h)
         moved = jumped.any(axis=1)
-        g[moved] = (slope + (y[:, 0] - y[:, 1]) / (2.0 * h))[moved]
         n = jumped.sum(axis=1)
-        return g, dict(halves=[int((n == i).sum()) for i in range(3)], offsets=offsets, single=single,
+        if s.offset_derivative == "subtract":
+            g[moved] = (slope + (y[:, 0] - y[:, 1]) / (2.0 * h))[moved]
+        else:
+            Ec = energies[2 * d]
+            for k in np.where(n == 1)[0]:
+                g[k] = (Ec - energies[2 * k + 1]) / h[k] if jumped[k, 0] else (energies[2 * k] - Ec) / h[k]
+        points = [int(2 * k + side) for k, side in zip(*np.where(jumped))]
+        return g, dict(points=points, halves=[int((n == i).sum()) for i in range(3)], offsets=offsets, single=single,
                        directions=[int(k) for k in np.where(moved)[0]])
     raise failure
 
@@ -250,22 +283,61 @@ def _both_halves_moved(energies, k, d):
     return plus * minus > 0 and min(abs(plus), abs(minus)) > 0.25 * abs(plus + minus)
 
 
+def _read_diagnostics(diagnostics, d):
+    """Arrays ``(hf, pairs)`` over the stencil, or None if the backend reports nothing."""
+    if not diagnostics:
+        return None
+    rows = [diagnostics.get(i) or {} for i in range(2 * d + 1)]
+    missing = [i for i, r in enumerate(rows) if r.get("hf") is None or r.get("pairs") is None]
+    if missing:
+        raise UnresolvedJump(f"Hartree-Fock energy or pair counts missing for points {missing}.")
+    return np.array([r["hf"] for r in rows], float), np.array([r["pairs"] for r in rows], int)
+
+
+def _check_hartree_fock(hf, steps, curvatures_ang, settings):
+    """A level offset is a pure correlation effect, so the HF energy must be smooth."""
+    d = len(steps)
+    off = np.abs(hf[0:2 * d:2] + hf[1:2 * d:2] - 2.0 * hf[2 * d]
+                 - np.asarray(curvatures_ang, float) * np.asarray(steps, float) ** 2)
+    bad = np.where(~(off <= residual_limits(steps, curvatures_ang, settings)))[0]
+    if len(bad):
+        raise UnresolvedJump(f"the Hartree-Fock second differences of directions {[int(k) for k in bad]} are off "
+                             f"by up to {off.max():.1e} Ha, which no change of pair classes explains.")
+
+
+def _check_pairs(pairs, points):
+    """Every point taken to be on another level must have other pair counts than the center."""
+    same = [i for i in points if (pairs[i] == pairs[-1]).all()]
+    if same:
+        raise UnresolvedJump(f"points {same} have an energy offset but the pair counts of the center.")
+
+
 def assemble_gradient(energies, steps, curvatures_ang=None, g_prev=None, iteration=None,
-                      screen=ScreenSettings()):
+                      screen=ScreenSettings(), diagnostics=None):
     """Directional derivatives (Ha/Å) from one stencil, after the screen.
 
     The screen runs when it is enabled, curvatures are given and the center
     energy is present. If any second difference is off by more than
-    :func:`residual_limits`, the level offsets are removed
+    :func:`residual_limits`, the energies are assigned to levels
     (:func:`remove_level_offsets`). Where that is not possible, one-sided
     differences are used if the screen repaired every affected direction and
     none of them has both halves on another level;
     otherwise :class:`UnresolvedJump` is raised, so that no optimizer steps on
-    a gradient with a jump known to be unresolved. The check uses energies only
-    and can fail on steep slopes; see "PNO level offsets" in ``docs/protocol.md``.
+    a gradient with a jump known to be unresolved. With energies alone the check
+    can fail on steep slopes; see "PNO level offsets" in ``docs/protocol.md``.
+
+    ``diagnostics`` (``{index: {"hf": Ha, "pairs": counts}}``, from
+    :meth:`trs.backends.MolproBackend.parse_diagnostics`) adds the two checks of
+    the reported runs: the Hartree-Fock second differences must be smooth in
+    every direction, and every point found on another level must have other pair
+    counts than the center. Either failure raises :class:`UnresolvedJump`, and so
+    does a stencil whose levels cannot be assigned: the one-sided fallback above
+    applies only to backends without diagnostics.
     Returns ``(g, E_center, ScreenResult)``.
     """
     d = len(steps)
+    if not np.all(np.isfinite([energies[i] for i in sorted(energies)])):
+        raise UnresolvedJump(f"iteration {iteration}: a single-point energy is not finite.")
     g = central_differences(energies, steps)
     Ec = energies.get(2 * d)
     result = ScreenResult()
@@ -273,25 +345,43 @@ def assemble_gradient(energies, steps, curvatures_ang=None, g_prev=None, iterati
         result = screen_triplets(energies, steps, np.asarray(curvatures_ang, float),
                                  g_prev=g_prev, iteration=iteration, settings=screen)
         if screen.levels:
+            try:
+                checks = _read_diagnostics(diagnostics, d) if screen.validate else None
+                if checks is not None:
+                    _check_hartree_fock(checks[0], steps, curvatures_ang, screen)
+            except UnresolvedJump as exc:
+                raise UnresolvedJump(f"iteration {iteration}: {exc}") from exc
             D = np.array([energies[2 * k] + energies[2 * k + 1] - 2.0 * Ec for k in range(d)])
             curv = np.asarray(curvatures_ang, float) * np.asarray(steps, float) ** 2
             off = np.where(np.abs(D - curv) > residual_limits(steps, curvatures_ang, screen))[0]
+            if checks is not None:             # equal and opposite offsets cancel in D
+                changed = (checks[1] != checks[1][-1]).any(axis=1)
+                slope = 0.0 if g_prev is None else np.asarray(g_prev, float)
+                opposite = (changed[0:2 * d:2] & changed[1:2 * d:2]
+                            & (np.abs(g - slope) * np.asarray(steps, float) > screen.opposite))
+                off = np.union1d(off, np.where(opposite)[0])
             if len(off):
+                info = None
                 try:
                     g_lev, info = remove_level_offsets(energies, steps, curvatures_ang, g_prev, screen)
                 except UnresolvedJump as exc:
                     left = [int(k) for k in off
-                            if k not in result.repairs or _both_halves_moved(energies, k, d)]
+                            if checks is not None or isinstance(exc, _DifferentOffsets) or k not in result.repairs or _both_halves_moved(energies, k, d)]
                     if left:
                         raise UnresolvedJump(
                             f"iteration {iteration}: energy jump in directions {left} not resolved ({exc}). "
                             "Inspect the single points of this stencil.") from exc
-                else:
+                if checks is not None:
+                    try:
+                        _check_pairs(checks[1], info["points"])
+                    except UnresolvedJump as exc:
+                        raise UnresolvedJump(f"iteration {iteration}: {exc}") from exc
+                if info is not None and info["points"]:
                     result.repairs, result.noted = {}, {}
                     result.offsets = info["offsets"]
                     result.messages = [
                         f"[FD-SCREEN] iter {iteration}: level offsets "
-                        + ", ".join(f"{o:+.3e}" for o in info["offsets"] + info["single"]) + " Ha removed; directions with "
+                        + ", ".join(f"{o:+.3e}" for o in info["offsets"] + info["single"]) + " Ha found; directions with "
                         "0/1/2 jumped halves: " + "/".join(map(str, info["halves"]))
                         + f"; largest change {np.abs(g_lev - g).max():.2e} Ha/Ang."]
                     return g_lev, Ec, result

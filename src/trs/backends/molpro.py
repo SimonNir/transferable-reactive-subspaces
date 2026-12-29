@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from .orca import tail
 
 _ENERGY_LINE = re.compile(r"^\s*!(\S.*?)(-\d+\.\d+)\s*$", re.MULTILINE)
+_HF_LINE = re.compile(r"^\s*!\S*HF STATE\s+\S+\s+Energy\s+(-\d+\.\d+)\s*$", re.MULTILINE)
+_PAIR_CLASSES = ("strong", "close", "weak", "distant")
 
 
 @dataclass
@@ -74,6 +76,22 @@ class MolproBackend:
         if not energies:
             raise RuntimeError(f"No Molpro '!... energy' line in {path}")
         return energies[-1]
+
+    @staticmethod
+    def parse_diagnostics(path):
+        """Hartree-Fock energy (Ha) and final pair-class counts of a PNO calculation.
+
+        Returns ``{"hf": E, "pairs": (strong, close, weak, distant)}`` or None
+        if the output has no pair counts (not a local-correlation method). An
+        item missing from a PNO output is None.
+        """
+        text = open(path).read()
+        counts = [re.findall(rf"^\s*Number of {c} pairs:\s+(\d+)", text, re.MULTILINE) for c in _PAIR_CLASSES]
+        if not any(counts):
+            return None
+        hf = _HF_LINE.findall(text)
+        return {"hf": float(hf[-1]) if hf else None,
+                "pairs": tuple(int(c[-1]) for c in counts) if all(counts) else None}
 
     def completed(self, path):
         return self.done_marker in tail(path)

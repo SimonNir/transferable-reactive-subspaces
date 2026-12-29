@@ -29,7 +29,7 @@ the reported runs set the other values explicitly (``docs/protocol.md``).
     ``"half_drms"``: the same trigger with the cap at half the threshold; used
     by no reported run.
 
-When the gradient screen has removed an energy-level offset from a stencil
+When the gradient screen has found an energy-level offset in a stencil
 (``trs.fd.remove_level_offsets``), the center energy can sit on another level
 too. :func:`patch_center_energy` takes that jump out of the energy geomeTRIC
 judges the step by.

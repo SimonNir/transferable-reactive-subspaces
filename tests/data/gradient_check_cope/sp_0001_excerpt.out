@@ -1,7 +1,32 @@
  !RHF STATE 1.1 Energy               -462.593276098082
  !RHF STATE 1.1 Dipole moment          -0.12676448    -0.01303161     0.03054720
+ Number of core orbitals:          12
+ Number of closed-shell orbitals:  31
+ Number of open-shell orbitals:     0
+ Number of valence orbitals:       31
+ Number of external orbitals:     513
+ Number of basis functions:    1392
+ Number of basis functions:      74
+ Number of residual matrices on current processor:        2
+ Number of amplitude matrices on current processor:      61
+ Number of strong pairs:                 485
+ Number of close pairs:                    0
+ Number of weak pairs:                     0
+ Number of distant pairs:                 11  (treated by iterative multipole approximation, thrdist= 1.0D-06)
+ Number of very distant pairs:             0  (treated by non-iterative multipole approximation, thrvdist= 1.0D-07)
+ Number of pairs per orbital (min, max, average):
+ Number of residual matrices on current processor:       34
+ Number of amplitude matrices on current processor:     418
+ Number of distant pairs in LMP2:                    11
+ Number of buffered W-matrices:   491,  number of cache misses:     0, buffer length:  15422650
  !PNO-LMP2 total energy              -464.577844772572
  !PNO-SCS-LMP2 total energy          -464.543298899958
+ Number of buffered W-matrices:   491,  number of cache misses:     0, buffer length:   9961492
+ Number of optimized pairs:      485
+ Number of strong pairs:         322
+ Number of close pairs:          105
+ Number of weak pairs:            58
+ Number of distant pairs:         11
  !PNO-LCCSD total energy             -464.621370342785
  !PNO-LCCSD(T) total energy          -464.731315023082
  Molpro calculation terminated

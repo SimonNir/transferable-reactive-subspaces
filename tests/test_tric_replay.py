@@ -11,7 +11,7 @@ import pytest
 from conftest import Segment, load_surrogate_files
 from trs.geometry import kabsch_rmsd, read_xyz
 from trs.optimizers import tric
-from trs.replay import read_geometric_steps, replay_geometric
+from trs.replay import read_geometric_steps, read_trajectory, replay_geometric
 from trs.subspace import build_subspace
 from trs.units import LEGACY_ANG_TO_BOHR as A2B
 
@@ -214,3 +214,48 @@ def test_refuses_to_overwrite_its_own_initial_hessian(tmp_path):
                       settings=tric.TricSettings(trust_cap="gradient_converged"), engine=object(),
                       initial_hessian_bohr_file=str(same), log=lambda *a: None)
     assert gopt.Optimizer.evaluateStep is before   # the trust-cap patch was undone
+
+
+def test_unresolved_gradient_stops_before_the_optimizer_and_restarts(tmp_path, rng):
+    """The run ends with the exception, the Hessian on file is that of the last good step, geomeTRIC is
+    restored, and a rerun returns to the same geometry and finishes."""
+    import geometric.optimize as gopt
+    from trs.fd import UnresolvedJump, error_dependent_steps
+    from trs.gradient import SubspaceGradient
+    from trs.subspace import full_space_basis
+
+    x0 = np.array([[0.0, 0, 0], [1.4, 0, 0], [2.0, 1.2, 0.2], [-0.5, 1.0, 0.4]])
+    Q = full_space_basis(x0, np.eye(12))[0]
+    H = Q @ np.diag([-0.4, 0.5, 0.8, 1.0, 1.5, 2.0]) @ Q.T
+    W, lam = full_space_basis(x0, H)
+    target = x0.ravel() + W @ (0.05 * rng.choice([-1, 1], size=6))
+    energy = lambda x: float(-10 + 0.5 * (x.ravel() - target) @ H @ (x.ravel() - target))
+    methods = {k: getattr(gopt.Optimizer, k) for k in ("evaluateStep", "UpdateHessian", "optimize_step", "calcEnergyForce")}
+    hess = tmp_path / "final_bofill_hessian_cart.txt"
+
+    def run(broken):
+        asked, on_file = [], []
+
+        def evaluate(symbols, geoms, iteration, base_dir, with_center):
+            asked.append(geoms[-1].copy())
+            on_file.append(hess.read_text() if hess.exists() else None)
+            E = {i: energy(g) for i, g in enumerate(geoms)}
+            if broken and iteration == 2:
+                E.update({2 * k: E[2 * k] + 3e-5 * (k + 1) ** 1.5 for k in range(6)})
+            return E
+        grad = SubspaceGradient(["C", "C", "O", "H"], W, error_dependent_steps(lam), lam, evaluate, log=lambda *a: None)
+        go = lambda: tric.optimize(x0, ["C", "C", "O", "H"], W, lam, H, grad, str(tmp_path), log=lambda *a: None)
+        if broken:
+            with pytest.raises(UnresolvedJump, match="iteration 2"):
+                go()
+            assert hess.read_text() == on_file[-1]              # no update after the failed gradient
+            assert len(read_trajectory(tmp_path / "trajectory_target_energies.xyz")[1]) == 2
+        else:
+            assert go().converged
+        assert all(getattr(gopt.Optimizer, k) is f for k, f in methods.items())
+        return asked
+
+    first = run(True)
+    hess.unlink()
+    again = run(False)
+    assert len(first) == 3 < len(again) and np.array_equal(np.array(first), np.array(again[:3]))

@@ -8,6 +8,7 @@ file and line range of every item) and ``examples/surrogates/``.
 """
 
 import csv
+import gzip
 import json
 import re
 import shutil
@@ -122,11 +123,13 @@ def gradient_check(data):
     sps = sorted(p for p in (run / "iter_0000").glob("sp_[0-9]*") if p.is_dir())
     z = np.load(run / "gradcheck_result.npz")
     j = json.loads((run / "gradcheck_result.json").read_text())
+    found = [MolproBackend.parse_diagnostics(sp / "sp.out") for sp in sps]
     np.savez_compressed(dst / "gradient_check.npz",
                         energies=np.array([MolproBackend.parse_energy(sp / "sp.out") for sp in sps]),
+                        hf=np.array([f["hf"] for f in found]), pairs=np.array([f["pairs"] for f in found]),
                         W=z["V_eta"], curvatures=z["eigvals"], g_dir=z["g_modes"],
                         **{k: j[k] for k in ("E_center", "g_rms", "g_max", "deltas_min", "deltas_max")})
-    note("gradient_check", "energies", "Cope full-space gradient check, job 5630620", f"{rel}/iter_0000/sp_*/sp.out")
+    note("gradient_check", "energies, hf, pairs", "Cope full-space gradient check, job 5630620", f"{rel}/iter_0000/sp_*/sp.out")
     note("gradient_check", "W, curvatures, g_dir, E_center, g_rms, g_max, deltas_*", "job 5630620",
          f"{rel}/gradcheck_result.npz, gradcheck_result.json")
     for i in (0, 1, 144):
@@ -136,10 +139,24 @@ def gradient_check(data):
         (dst / f"sp_{i:04d}.inp").write_text("".join(text))
         note("gradient_check", f"sp_{i:04d}.inp (title line renamed)", "job 5630620", f"{rel}/iter_0000/sp_{i:04d}/sp.inp")
     lines = (sps[1] / "sp.out").read_text().splitlines()
-    keep = [s for s in lines if s.lstrip().startswith("!") or "Molpro calculation terminated" in s]
+    keep = [s for s in lines if s.lstrip().startswith(("!", "Number of ")) or "Molpro calculation terminated" in s]
     (dst / "sp_0001_excerpt.out").write_text("\n".join(keep) + "\n")
     note("gradient_check", "sp_0001_excerpt.out", "job 5630620", f"{rel}/iter_0000/sp_0001/sp.out",
-         "result lines ('!') and termination line")
+         "result lines ('!'), pair counts, and termination line")
+
+
+def offset_stencils(data):
+    """Displaced energies of the reported Cope d = 13 run, which has PNO offsets at steps 3, 5 and 6."""
+    rel = "05_diagnostics/finite_difference_energies/cope_energies.jsonl.gz"
+    with gzip.open(data / rel, "rt") as fh:
+        rows = [r for r in map(json.loads, fh) if r["run"] == "cope_d13"]
+    n, m = 1 + max(r["iteration"] for r in rows), 1 + max(r["point"] for r in rows)
+    out = dict(energies=np.full((n, m), np.nan), hf=np.full((n, m), np.nan), pairs=np.zeros((n, m, 4), int))
+    for r in rows:
+        at = r["iteration"], r["point"]
+        out["energies"][at], out["hf"][at], out["pairs"][at] = r["energy"], r["hf"], r["pairs"]
+    np.savez_compressed(OUT / "cope_d13_stencils.npz", **out)
+    note("cope_d13_stencils", "energies, hf, pairs", "03_trs_optimizations/cope_d13, job 11376584", rel)
 
 
 def surrogates(data):
@@ -165,6 +182,7 @@ def main(data):
         for d in ((5, 9, 15) if method == "b3lyp" else (6, 11, 17)):
             cartesian_fixture(data, f"cyclobutene_{method}_d{d}", f"{TRS}/cyclobutene_{folder}_d{d}")
     gradient_check(data)
+    offset_stencils(data)
     surrogates(data)
 
     with open(OUT / "PROVENANCE.md", "w") as fh:

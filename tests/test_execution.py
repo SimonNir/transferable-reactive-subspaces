@@ -40,3 +40,19 @@ def test_local_mode(tmp_path, rng):
     x = rng.normal(size=(2, 2, 3))
     E = StencilEvaluator(FakeMolpro(), mode="local").evaluate(["H", "H"], x, 0, str(tmp_path))
     assert E[1] == pytest.approx(-float(np.sum(x[1] ** 2)), abs=1e-8)
+
+
+def test_diagnostics_travel_with_the_energies(tmp_path, rng):
+    class Pno(FakeMolpro):
+        def run(self, work_dir):
+            super().run(work_dir)
+            i = int(str(work_dir)[-4:])
+            with open(f"{work_dir}/sp.out") as fh:
+                text = fh.read()
+            with open(f"{work_dir}/sp.out", "w") as fh:
+                fh.write(f" !RHF STATE 1.1 Energy  -{i}.5\n Number of strong pairs:  {i}\n Number of close pairs:  2\n"
+                         " Number of weak pairs:  3\n Number of distant pairs:  4\n" + text)
+    x = rng.normal(size=(3, 2, 3))
+    for _ in range(2):                                 # computed, then resumed from disk
+        E = StencilEvaluator(Pno(), mode="local", warm_start=True).evaluate(["H", "H"], x, 0, str(tmp_path))
+        assert E.diagnostics == {i: {"hf": -i - 0.5, "pairs": (i, 2, 3, 4)} for i in range(3)}

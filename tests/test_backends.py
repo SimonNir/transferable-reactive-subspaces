@@ -12,6 +12,17 @@ def test_molpro_energy_from_stored_output(data):
     assert MolproBackend().completed(d / "sp_0001_excerpt.out")
 
 
+def test_molpro_diagnostics_from_stored_output(data, tmp_path):
+    d = data / "gradient_check_cope"
+    z = np.load(d / "gradient_check.npz")
+    found = MolproBackend.parse_diagnostics(d / "sp_0001_excerpt.out")
+    # the output prints the counts before and after the classes are assigned; the last ones count
+    assert found == {"hf": z["hf"][1], "pairs": (322, 105, 58, 11)} and tuple(z["pairs"][1]) == found["pairs"]
+    p = tmp_path / "sp.out"
+    p.write_text(" !RHF STATE 1.1 Energy  -1.0\n !CCSD(T) total energy  -1.1\n")
+    assert MolproBackend.parse_diagnostics(p) is None               # canonical method: energy-only procedure
+
+
 def test_molpro_parser_skips_non_energy_result_lines(tmp_path):
     # regression: a trailing '!' line that is not an energy
     p = tmp_path / "sp.out"

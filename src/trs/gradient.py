@@ -1,10 +1,11 @@
 """Projected gradients from finite differences along the fixed directions W."""
 
+import os
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from .fd import ScreenSettings, assemble_gradient, stencil_geometries
+from .fd import ScreenSettings, UnresolvedJump, assemble_gradient, stencil_geometries
 
 
 @dataclass
@@ -18,8 +19,11 @@ class SubspaceGradient:
 
     Calling the object with a geometry (Å) returns ``(g_dir, E_center)``:
     directional derivatives in Ha/Å and the center energy in Ha. ``offsets``
-    holds the energy-level offsets (Ha) last removed from a stencil; the
+    holds the energy-level offsets (Ha) last found in a stencil; the
     geomeTRIC driver uses them to recognize a jump of the center energy.
+
+    A stencil that cannot be resolved raises :class:`trs.fd.UnresolvedJump`
+    before anything is returned, so the optimizer and its Hessian never see it.
     """
     symbols: list
     W: np.ndarray
@@ -42,9 +46,18 @@ class SubspaceGradient:
     def __call__(self, x):
         geoms = stencil_geometries(x, self.W, self.steps, with_center=True)
         energies = self.evaluate(self.symbols, geoms, self.iteration, self.base_dir, True)
-        g, Ec, screen = assemble_gradient(energies, self.steps, self.curvatures,
-                                          g_prev=self.g_prev, iteration=self.iteration,
-                                          screen=self.screen)
+        try:
+            g, Ec, screen = assemble_gradient(energies, self.steps, self.curvatures,
+                                              g_prev=self.g_prev, iteration=self.iteration,
+                                              screen=self.screen,
+                                              diagnostics=getattr(energies, "diagnostics", None))
+        except UnresolvedJump as exc:
+            folder = os.path.join(self.base_dir, f"iter_{self.iteration:04d}")
+            msg = (f"{exc} The run stops here and the optimizer has not received this gradient. The finished "
+                   f"single points are kept in {folder}; running again with the same settings and output folder "
+                   "reuses them and returns to this geometry (see 'PNO level offsets' in docs/protocol.md).")
+            self.log("  [FD-SCREEN] " + msg)
+            raise UnresolvedJump(msg) from exc
         for msg in screen.messages:
             self.log("  " + msg)
         if screen.offsets:

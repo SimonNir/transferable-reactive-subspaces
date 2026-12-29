@@ -26,9 +26,9 @@ by the consistency screen). Steps are either fixed (0.005 a₀) or
 error-dependent, `h_k = (3 δE s₀ / |λ_k|)^{1/3}` with `δE = 10⁻⁹ Ha` and
 `s₀ = 0.1 a₀` (λ in Ha/a₀²). The stencil never changes during a run.
 A screen compares each triplet's second difference with the surrogate
-curvature. Where points crossed onto another local-correlation (PNO) level, the
-energy offset of that level is measured and removed before the difference is
-taken; a stencil that cannot be resolved stops the run (`docs/protocol.md`).
+curvature. Where one of the two points crossed onto another local-correlation (PNO)
+level, the one-sided difference from the other is used; a stencil that cannot be
+resolved stops the run (`docs/protocol.md`).
 
 **4. Optimization.** The Cartesian projected gradient `W g` drives an ordinary
 TS optimizer:

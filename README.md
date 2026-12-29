@@ -81,7 +81,7 @@ geometries, steps, and Hessians match those of the original runs. The sources of
 the stored data are listed in `tests/data/PROVENANCE.md`.
 
 The inputs, logs, trajectories, and Hessians are in the data archive that
-accompanies the paper. To recompute the ESI table of energy differences, distance
+accompanies the paper ([10.5281/zenodo.25771041](https://doi.org/10.5281/zenodo.25771041)). To recompute the ESI table of energy differences, distance
 metrics, and costs from it, run
 `python analysis/table_internal_metrics.py <data folder>`.
 

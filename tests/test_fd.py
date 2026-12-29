@@ -74,7 +74,8 @@ def quadratic_stencil(rng, d=12):
 
 
 JUMP = -1.6e-4       # Ha, a PNO level offset as in the Cope runs
-ONE_SIDED = ScreenSettings(levels=False)
+ONE_SIDED = ScreenSettings(levels=False)          # the earlier screen alone
+SUBTRACT = ScreenSettings(offset_derivative="subtract")
 
 
 def test_one_sided_repair_of_a_branch_jump(rng):
@@ -103,10 +104,29 @@ def test_level_offsets_are_removed(rng, jumped):
     E, h, lam, g = quadratic_stencil(rng)
     for k, side in jumped:
         E[2 * k + side] += JUMP
-    out, Ec, res = assemble_gradient(E, h, lam, iteration=0)
+    out, Ec, res = assemble_gradient(E, h, lam, iteration=0, screen=SUBTRACT)
     assert np.allclose(out, g, atol=1e-8) and Ec == -100.0
     if len(jumped) > 1:
         assert res.offsets == pytest.approx([JUMP], abs=1e-6 * 5)
+    # default, as in the reported runs: one-sided where one half is offset, central elsewhere
+    out, _, res1 = assemble_gradient(E, h, lam, iteration=0)
+    expected = g.copy()
+    for k in range(12):
+        sides = [s for q, s in jumped if q == k]
+        if len(sides) == 1:                            # from the center and the half that is not offset
+            expected[k] += (0.5 if sides[0] == 1 else -0.5) * lam[k] * h[k]
+    assert np.allclose(out, expected, atol=1e-8) and res1.offsets == res.offsets
+
+
+def test_halves_with_different_offsets_need_subtraction(rng):
+    E, h, lam, g = quadratic_stencil(rng)
+    for i, o in ((2, JUMP), (7, JUMP), (4, JUMP), (5, 1.1e-4), (9, 1.1e-4)):
+        E[i] += o
+    with pytest.raises(UnresolvedJump, match=r"directions \[2\] have different offsets"):
+        assemble_gradient(E, h, lam)
+    assert np.allclose(assemble_gradient(E, h, lam, screen=SUBTRACT)[0], g, atol=1e-8)
+    with pytest.raises(ValueError, match="offset_derivative"):
+        assemble_gradient(E, h, lam, screen=ScreenSettings(offset_derivative="central"))
 
 
 def test_level_offsets_with_a_large_slope_need_the_previous_gradient(rng):
@@ -116,7 +136,7 @@ def test_level_offsets_with_a_large_slope_need_the_previous_gradient(rng):
         E[2 * k] += big[k] * h[k]; E[2 * k + 1] -= big[k] * h[k]
     for k in (1, 5, 7):
         E[2 * k] += JUMP
-    out, _, _ = assemble_gradient(E, h, lam, g_prev=g + big + 1e-3, iteration=3)
+    out, _, _ = assemble_gradient(E, h, lam, g_prev=g + big + 1e-3, iteration=3, screen=SUBTRACT)
     assert np.allclose(out, g + big, atol=1e-8)
 
 
@@ -164,3 +184,131 @@ def test_screen_can_be_disabled(rng):
     E[3] -= 1e-3
     out, _, res = assemble_gradient(E, h, lam, screen=ScreenSettings(enabled=False))
     assert not res.repairs and np.array_equal(out, central_differences(E, h))
+
+
+# --- Hartree-Fock and pair-count checks (backends that report them)
+
+def with_diagnostics(E, h, lam, moved=()):
+    d = len(h)
+    hf = {i: -90.0 + (0.5 * lam[i // 2] * h[i // 2] ** 2 if i < 2 * d else 0.0) for i in range(2 * d + 1)}
+    return {i: {"hf": hf[i], "pairs": (322, 97, 62, 15) if i in moved else (322, 97, 63, 14)} for i in hf}
+
+
+@pytest.mark.parametrize("moved", [[2], [2, 3], [2, 7, 9, 15], list(range(24))])
+def test_validated_offsets_are_removed(rng, moved):
+    E, h, lam, g = quadratic_stencil(rng)
+    for i in moved:
+        E[i] += JUMP
+    out, _, res = assemble_gradient(E, h, lam, iteration=3, diagnostics=with_diagnostics(E, h, lam, moved))
+    assert np.abs(out - g).max() <= 0.51 * np.abs(lam * h).max()     # one-sided truncation error at most
+    assert np.array_equal(out, assemble_gradient(E, h, lam, iteration=3)[0])    # same result, now confirmed
+
+
+def test_offset_without_a_change_in_pair_counts_stops_the_run(rng):
+    E, h, lam, g = quadratic_stencil(rng)
+    for i in (2, 7, 9):
+        E[i] += JUMP
+    with pytest.raises(UnresolvedJump, match=r"iteration 3: points \[9\]"):
+        assemble_gradient(E, h, lam, iteration=3, diagnostics=with_diagnostics(E, h, lam, moved=[2, 7]))
+    off = ScreenSettings(validate=False, offset_derivative="subtract")
+    assert np.allclose(assemble_gradient(E, h, lam, screen=off, diagnostics=with_diagnostics(E, h, lam))[0], g, atol=1e-8)
+
+
+def test_no_one_sided_fallback_with_diagnostics(rng):
+    """Steep first gradient: the levels cannot be assigned. With energies alone the screen keeps one half;
+    with the diagnostics the run stops, as the production code did."""
+    E, h, lam, g = quadratic_stencil(rng)
+    for k, slope in ((1, 3e-5), (2, -6e-5)):
+        E[2 * k] += slope; E[2 * k + 1] -= slope
+    E[8] += JUMP
+    assert assemble_gradient(E, h, lam)[2].repairs.keys() == {4}
+    with pytest.raises(UnresolvedJump, match=r"directions \[4\] not resolved"):
+        assemble_gradient(E, h, lam, diagnostics=with_diagnostics(E, h, lam, [8]))
+
+
+def test_rough_hartree_fock_energy_stops_the_run(rng):
+    E, h, lam, g = quadratic_stencil(rng)
+    diag = with_diagnostics(E, h, lam)
+    diag[4]["hf"] += 2e-5
+    with pytest.raises(UnresolvedJump, match=r"Hartree-Fock second differences of directions \[2\]"):
+        assemble_gradient(E, h, lam, iteration=1, diagnostics=diag)
+
+
+def test_equal_and_opposite_offsets_need_the_pair_counts(rng):
+    E, h, lam, g = quadratic_stencil(rng)
+    for i, s in ((4, 1), (5, -1), (10, 1), (13, -1)):
+        E[i] += s * JUMP
+    diag = with_diagnostics(E, h, lam, [4, 5, 10, 13])
+    with pytest.raises(UnresolvedJump, match="different offsets"):
+        assemble_gradient(E, h, lam, diagnostics=diag)
+    out, _, _ = assemble_gradient(E, h, lam, screen=SUBTRACT, diagnostics=diag)
+    assert np.allclose(out, g, atol=1e-8)
+
+
+def test_steep_slope_with_changed_counts_is_not_mistaken_for_offsets(rng):
+    E, h, lam, g = quadratic_stencil(rng)
+    E[4] += 5e-5; E[5] -= 5e-5
+    out, _, res = assemble_gradient(E, h, lam, g_prev=central_differences(E, h) + 1e-3,
+                                    diagnostics=with_diagnostics(E, h, lam, [4, 5]))
+    assert np.array_equal(out, central_differences(E, h)) and not res.offsets
+
+
+@pytest.mark.parametrize("broken", ["hf", "pairs", "point", "nan"])
+def test_incomplete_results_never_pass(rng, broken):
+    E, h, lam, g = quadratic_stencil(rng)
+    diag = with_diagnostics(E, h, lam)
+    if broken == "point":
+        del diag[3]
+    elif broken == "nan":
+        E[3] = float("nan")
+    else:
+        diag[3][broken] = None
+    with pytest.raises(UnresolvedJump, match="not finite" if broken == "nan" else r"missing for points \[3\]"):
+        assemble_gradient(E, h, lam, iteration=1, diagnostics=diag)
+
+
+def test_validation_on_stored_molpro_outputs(gradcheck):
+    """All 145 outputs of a real stencil pass; an offset is accepted only with the pair counts to match."""
+    d, E, z = gradcheck
+    h, lam = error_dependent_steps(z["curvatures"], ang_to_bohr=A2B), z["curvatures"]
+    diag = {i: {"hf": float(z["hf"][i]), "pairs": tuple(map(int, z["pairs"][i]))} for i in range(145)}
+    out, _, res = assemble_gradient(E, h, lam, diagnostics=diag)
+    assert np.array_equal(out, z["g_dir"]) and not res.messages
+    points = [0, 31, 60, 61, 100]
+    for i in points:
+        E[i] += JUMP
+    with pytest.raises(UnresolvedJump, match="pair counts"):
+        assemble_gradient(E, h, lam, g_prev=z["g_dir"], diagnostics=diag)
+    for i in points:
+        diag[i]["pairs"] = (322, 104, 59, 11)
+    out, _, _ = assemble_gradient(E, h, lam, g_prev=z["g_dir"], diagnostics=diag)
+    assert np.abs(out - z["g_dir"]).max() < 5e-3          # Ha/A; an offset left in is 0.05 or more
+
+
+def test_stop_reports_where_to_restart(rng):
+    E, h, lam, g = quadratic_stencil(rng)
+    for k in range(8):
+        E[2 * k] += 3e-5 * (k + 1) ** 1.5
+    said = []
+    grad = SubspaceGradient(["H"] * 4, np.eye(12), h, lam, lambda *a: E, base_dir="run/orca", log=said.append)
+    with pytest.raises(UnresolvedJump, match=r"run/orca/iter_0000"):
+        grad(np.zeros((4, 3)))
+    assert grad.g_prev is None and not grad.history and "optimizer has not received" in said[-1]
+
+
+def test_default_reproduces_the_gradients_of_the_reported_cope_d13_run(data):
+    """All seven stencils from their Molpro energies; steps 3, 5 and 6 hold PNO offsets."""
+    from conftest import load_surrogate_files
+    from trs.subspace import build_subspace
+    S = build_subspace(*load_surrogate_files("cope"), 1e-3, "pca")
+    z = np.load(data / "cope_d13_stencils.npz")
+    used = np.load(data / "geometric" / "cope_d13.npz")["gradients_bohr"].reshape(7, -1) * A2B @ S.W
+    h, prev, seen = error_dependent_steps(S.curvatures, ang_to_bohr=A2B), None, []
+    for i in range(7):
+        diag = {k: {"hf": z["hf"][i, k], "pairs": tuple(z["pairs"][i, k])} for k in range(27)}
+        g, _, res = assemble_gradient(dict(enumerate(z["energies"][i])), h, S.curvatures, g_prev=prev,
+                                      iteration=i, diagnostics=diag)
+        assert np.abs(g - used[i]).max() < 1e-8                # Ha/A
+        seen += [i] * bool(res.offsets)
+        prev = g
+    assert seen == [3, 5, 6]

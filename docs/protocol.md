@@ -11,7 +11,8 @@ also set explicitly in the example configurations and in the replay tests
 | Trust-radius cap after gradient convergence | `TricSettings.trust_cap` | `"none"` (stock geomeTRIC) | `"gradient_converged"`: Cope d = 13, 37 and the Cope reference (it acts from steps 5, 4 and 8). `"none"`: Cope d = 3, the Cope Hessian-mode control and Claisen |
 | Bohr per Å | `ang_to_bohr` | 1/0.529177210903 | 1.88973 (all) |
 | Geometry check of resumed single points | `StencilEvaluator.resume_check` | `"strict"` | `"off"` |
-| Removal of PNO level offsets | `ScreenSettings.levels` (workflow `"screen": {"levels": ...}`) | `True` | on in Cope d = 13 (offsets at steps 3, 5 and 6, see below), d = 37 (none within a gradient) and the Hessian-mode control (steps 3, 4 and 5). The other runs had the one-sided repair only (`False`) |
+| Treatment of PNO level offsets | `ScreenSettings.levels` (workflow `"screen": {"levels": ...}`) | `True` | on in Cope d = 13 (offsets at steps 3, 5 and 6, see below), d = 37 (none within a gradient) and the Hessian-mode control (steps 3, 4 and 5). The other runs had the one-sided repair only (`False`) |
+| Hartree–Fock and pair-count checks (Molpro PNO) | `ScreenSettings.validate` | `True` | on in the runs of the previous row, off in the others |
 | Finite-difference steps | workflow `steps` | `"error_dependent"` | `"fixed"` (0.005 a₀): cyclobutene. `"error_dependent"`: Claisen, Cope |
 
 ## Omitted-space Hessian
@@ -38,31 +39,54 @@ displacements of 0.3 to 1.8 × 10⁻³ Å, one such shift changes a derivative b
 The screen of `trs.fd.screen_triplets` compares each second difference with the
 median over all directions, so it misses the shifts once most directions have
 one. `trs.fd.remove_level_offsets` therefore groups the displaced energies into
-levels, measures the offset of each level from the second differences and takes
-the central difference without it. It runs whenever a second difference is off
-by more than 5 × 10⁻⁶ Ha (or half the expected value, if that is larger). If a
-jump cannot be assigned, the run stops with `UnresolvedJump` and the finished
-single points are kept. This check uses only the energies, so it is not
-infallible: a steep slope can occasionally be mistaken for a jump, and equal and
-opposite jumps in one direction are not detected. We recommend inspecting any
-gradient for which the log reports a jump. For the calculations in the paper,
-offsets were removed only where Molpro's pair counts confirmed the jump.
+levels. Where one of the two displaced points is offset, the derivative is the
+one-sided difference from the other; where both are offset equally, the offset
+cancels and the central difference is kept. It runs whenever a second difference is off
+by more than 5 × 10⁻⁶ Ha (or half the expected value, if that is larger).
+
+With Molpro PNO methods, the offsets are also validated with the two checks used
+in the production runs (`ScreenSettings.validate`, on by default):
+
+- The Hartree–Fock second differences must agree with the surrogate curvatures in
+  every direction, to the same tolerance, because an offset is a pure correlation
+  effect.
+- Every point found on another level must have pair-class counts (strong, close,
+  weak, distant) that differ from those of the center.
+
+The counts also reveal equal and opposite offsets in one direction, which cancel
+in the second difference. Other backends report no such data and use the energies
+only. There, if the levels cannot be assigned, the one-sided screen of
+`screen_triplets` is accepted when it resolved every affected direction. Equal and
+opposite offsets are not detected, and a steep slope can occasionally be mistaken
+for an offset, so inspect any gradient for which the log reports one.
+
+**If a stencil cannot be resolved**, a check fails, or a result is incomplete,
+the run stops with `UnresolvedJump` before the optimizer receives the gradient.
+Neither a step nor a Hessian update uses it. The message names the affected points
+or directions and the folder with the finished single points. If a
+point is faulty, delete its folder and run again with the same settings and output
+folder: finished points are reused and the optimizer returns to the same geometry.
+If the points are sound, start a new run from a different geometry. The step is not
+rejected automatically because the offset depends on the geometry, and a shorter
+step need not remove it.
 
 The center energy can change level as well. With geomeTRIC, a change that
 misses the predicted one by a measured offset (within 20 %) is corrected before
 the step is judged. The Cartesian optimizer uses the energies as calculated.
 
-The code we used for the paper differed from this version in two ways. First, it
-also checked the Hartree–Fock second differences and the pair counts printed by
-Molpro. This version uses only the energies, so that it works with every backend.
+With `ScreenSettings(offset_derivative="subtract")`, the measured offset is
+subtracted and the central difference is taken instead. This also covers two
+halves with different offsets, which stop the run by default, but it carries the
+scatter of the offsets (about 10⁻⁶ Ha) into the derivative.
 
-Second, when one-sided differences had already resolved every jump, the earlier
-code kept them. This was the case at steps 3, 5, and 6 of Cope d = 13, at steps
-3, 4, and 5 of the Hessian-mode control, and in the final gradient of the full-
-dimensional correction. It removed the measured offsets only in the first
-gradient of the correction, where the one-sided differences were not sufficient.
-This version removes the offsets in both cases. For Cope d = 13, this changes
-the gradient on any atom by at most 3 × 10⁻⁴ Ha/a₀.
+The default is the procedure of the reported runs and reproduces their gradients
+(`tests/test_fd.py` checks Cope d = 13). The one exception is the first gradient of
+the full-dimensional correction, for which the production code subtracted the
+offset.
+
+Cope d = 3, the full-dimensional reference, and the `*_coupled` runs used the
+earlier one-sided screen alone (`trs.fd.screen_triplets`), without the
+Hartree–Fock and pair-count checks.
 
 ## Trust cap
 

@@ -98,12 +98,13 @@ Units: geometries Å, energies Ha, `gradients_bohr` Ha/a0, `*_bohr` Hessians Ha/
 | cyclobutene_casscf_d17 | start | 03_trs_optimizations/cyclobutene_casscf_d17 | 03_trs_optimizations/cyclobutene_casscf_d17/saddle_dft_aligned.xyz | all |
 | cyclobutene_casscf_d17 | c, trust, energies, accepted, grad_*_last | 03_trs_optimizations/cyclobutene_casscf_d17 | 03_trs_optimizations/cyclobutene_casscf_d17/trs_opt/trs_opt_stats.csv | all |
 | cyclobutene_casscf_d17 | g_final, grad_norms, H_final, eigvals_final, n_single_points | 03_trs_optimizations/cyclobutene_casscf_d17 | 03_trs_optimizations/cyclobutene_casscf_d17/trs_opt/trs_opt_result.npz | all |
-| gradient_check | energies | Cope full-space gradient check, job 5630620 | 05_diagnostics/cope_full_gradient_check/geometric_run/iter_0000/sp_*/sp.out | all |
+| gradient_check | energies, hf, pairs | Cope full-space gradient check, job 5630620 | 05_diagnostics/cope_full_gradient_check/geometric_run/iter_0000/sp_*/sp.out | all |
 | gradient_check | W, curvatures, g_dir, E_center, g_rms, g_max, deltas_* | job 5630620 | 05_diagnostics/cope_full_gradient_check/geometric_run/gradcheck_result.npz, gradcheck_result.json | all |
 | gradient_check | sp_0000.inp (title line renamed) | job 5630620 | 05_diagnostics/cope_full_gradient_check/geometric_run/iter_0000/sp_0000/sp.inp | all |
 | gradient_check | sp_0001.inp (title line renamed) | job 5630620 | 05_diagnostics/cope_full_gradient_check/geometric_run/iter_0000/sp_0001/sp.inp | all |
 | gradient_check | sp_0144.inp (title line renamed) | job 5630620 | 05_diagnostics/cope_full_gradient_check/geometric_run/iter_0000/sp_0144/sp.inp | all |
-| gradient_check | sp_0001_excerpt.out | job 5630620 | 05_diagnostics/cope_full_gradient_check/geometric_run/iter_0000/sp_0001/sp.out | result lines ('!') and termination line |
+| gradient_check | sp_0001_excerpt.out | job 5630620 | 05_diagnostics/cope_full_gradient_check/geometric_run/iter_0000/sp_0001/sp.out | result lines ('!'), pair counts, and termination line |
+| cope_d13_stencils | energies, hf, pairs | 03_trs_optimizations/cope_d13, job 11376584 | 05_diagnostics/finite_difference_energies/cope_energies.jsonl.gz | all |
 | surrogates/cyclobutene_b3lyp | TS, Hessian, IRC | surrogate calculation | 02_surrogate_pathways/cyclobutene_b3lyp/ | all |
 | surrogates/cyclobutene_cas_4_4 | TS, Hessian, IRC | surrogate calculation | 02_surrogate_pathways/cyclobutene_casscf44/ | all |
 | surrogates/claisen | TS, Hessian, IRC | surrogate calculation | 02_surrogate_pathways/claisen_b3lyp/ | all |
