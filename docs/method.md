@@ -24,7 +24,7 @@ central finite differences, `g_k ≈ (E₊ − E₋) / 2h_k`, which costs `2d + 
 single points per gradient (the center energy is needed by the optimizer and
 by the consistency screen). Steps are either fixed (0.005 a₀) or
 error-dependent, `h_k = (3 δE s₀ / |λ_k|)^{1/3}` with `δE = 10⁻⁹ Ha` and
-`s₀ = 0.1 a₀` (λ in Ha/a₀²). The stencil never changes during a run.
+`s₀ = 0.1 a₀` (λ in Ha/a₀²), limited to 0.1 a₀ for very soft directions. The stencil never changes during a run.
 A screen compares each triplet's second difference with the surrogate
 curvature. Where one of the two points crossed onto another local-correlation (PNO)
 level, the one-sided difference from the other is used; a stencil that cannot be

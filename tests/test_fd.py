@@ -27,6 +27,13 @@ def test_error_dependent_step_formula():
     assert FIXED_STEP_ANG == pytest.approx(0.005 / ANG_TO_BOHR)
 
 
+def test_error_dependent_steps_are_limited_for_soft_directions():
+    lam = np.array([1e-4, 1e-8, -1e-12, 0.0])
+    h = error_dependent_steps(lam) * ANG_TO_BOHR
+    assert h[0] == pytest.approx((3e-10 / (1e-4 / ANG_TO_BOHR ** 2)) ** (1 / 3)) and h[0] < 0.1
+    assert np.allclose(h[1:], 0.1)
+
+
 def test_gradcheck_steps_match_stored_inputs(gradcheck):
     d, E, z = gradcheck
     h = error_dependent_steps(z["curvatures"], ang_to_bohr=A2B)

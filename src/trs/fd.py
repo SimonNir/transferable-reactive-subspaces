@@ -20,17 +20,18 @@ def fixed_step(ang_to_bohr=ANG_TO_BOHR):
     return 0.005 / ang_to_bohr
 
 
-def error_dependent_steps(curvatures_ang, energy_noise=1e-9, s0_bohr=0.1, ang_to_bohr=ANG_TO_BOHR):
+def error_dependent_steps(curvatures_ang, energy_noise=1e-9, s0_bohr=0.1, ang_to_bohr=ANG_TO_BOHR,
+                          max_step_bohr=0.1):
     """Mass-free error-dependent steps of Crisci et al., returned in Å.
 
     ``h_k = (3 δE s₀ / |λ_k|)^(1/3)`` with λ_k converted from Ha/Å² to Ha/a₀²,
-    so ``h_k`` comes out in a₀ before the final conversion. A curvature below
-    1e-20 Ha/a₀² falls back to 0.1 a₀, as in the reference implementation
-    (never reached by the reported runs). Unclamped otherwise.
+    so ``h_k`` comes out in a₀ before the final conversion. Steps are limited to
+    ``max_step_bohr``, which matters only for very soft directions (|λ| below
+    3e-7 Ha/a₀² with the defaults). The largest step of the reported runs is 0.022 a₀.
     """
     lam_bohr = np.abs(np.asarray(curvatures_ang, float)) / ang_to_bohr ** 2
-    h_bohr = np.array([(3.0 * energy_noise * s0_bohr / lam) ** (1.0 / 3.0) if lam >= 1e-20 else 0.1
-                       for lam in lam_bohr])
+    h_bohr = np.array([min((3.0 * energy_noise * s0_bohr / lam) ** (1.0 / 3.0), max_step_bohr) if lam >= 1e-20
+                       else max_step_bohr for lam in lam_bohr])
     return h_bohr / ang_to_bohr
 
 
