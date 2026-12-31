@@ -21,11 +21,9 @@ preferred-citation:
       given-names: Yitian
     - family-names: Rubenstein
       given-names: Brenda
-  journal: "arXiv"
+  journal: "ChemRxiv"
   year: 2026
-  identifiers:
-    - type: other
-      value: "arXiv:XXXX.XXXXX"
+  doi: "10.26434/chemrxiv.15015290/v1"
 # Once published, replace preferred-citation with the journal article:
 #   type: article
 #   journal: "Chemical Science"

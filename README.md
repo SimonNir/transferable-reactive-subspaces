@@ -120,7 +120,7 @@ trs-plot-convergence path/to/run_directory
 
 > S. Nirenberg, Y. Liu, B. Rubenstein, *Transferability of Reactive Motions Enables
 > High-Accuracy Transition States at Lower Cost*,
-> arXiv:XXXX.XXXXX (2026).
+> ChemRxiv (2026), [10.26434/chemrxiv.15015290/v1](https://doi.org/10.26434/chemrxiv.15015290/v1).
 
 <!-- After publication: add the Chemical Science reference here (volume, pages, DOI). -->
 
