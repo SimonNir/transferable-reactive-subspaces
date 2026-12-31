@@ -16,7 +16,7 @@ Three files at the surrogate level:
 | Key | File |
 |---|---|
 | `ts` | XYZ of the surrogate TS |
-| `hessian` | Hessian at that geometry: ORCA `.hess`, or `.npy` in Ha/a0² |
+| `hessian` | Hessian at that geometry: ORCA `.hess`, or `.npy` in $\mathrm{Ha}/a_0^2$ |
 | `path` | XYZ trajectory through the TS (IRC or converged NEB) |
 
 The TS and the Hessian must be in the same orientation. Without another
@@ -33,7 +33,7 @@ from trs.subspace import build_subspace
 _, path, _ = read_xyz("path.xyz")
 _, ts, _ = read_xyz("ts.xyz")
 S = build_subspace(path, ts[0], read_hessian_ang("hessian.npy"), alpha=1e-3)
-print(S.d, S.curvatures[:3])     # dimension and surrogate curvatures (Ha/Å²)
+print(S.d, S.curvatures[:3])     # dimension and surrogate curvatures (Ha/angstrom^2)
 ```
 
 Linear molecules are not supported.
@@ -57,7 +57,7 @@ CONFIG = {
     trs-run config.py
 
 The run directory holds `iter_NNNN/sp_NNNN/` single points (stencil order
-`+h_0, −h_0, +h_1, …, center`), the target-energy trajectory and, for
+$+h_0, -h_0, +h_1, \ldots$, center), the target-energy trajectory and, for
 geomeTRIC runs, `geometric_opt.log` and the Bofill Hessian after every
 iteration. Interrupted runs resume from finished single points; a stored point
 whose input geometry differs from the requested one stops the run.
@@ -83,7 +83,7 @@ the chemical core by default (`frozen_core`).
 
 Smaller `alpha` keeps more directions: more single points per gradient and a
 smaller truncation error. Compare two thresholds before trusting a result.
-`trs-subspace-map` shows `d(α)`.
+`trs-subspace-map` shows $d(\alpha)$.
 
 geomeTRIC's trust-restricted steps are not confined to the span of `W`. If the
 truncation is severe, the gradient outside the span can make a geomeTRIC run
@@ -93,7 +93,7 @@ the Cartesian optimizer, whose steps stay in the span.
 ## Plots and viewers
 
     trs-view-modes config.py --kind pc|trs|hessian     # 3D viewer in one HTML file
-    trs-subspace-map config.py [--stiffness]           # amplitude spectrum, d(α)
+    trs-subspace-map config.py [--stiffness]           # amplitude spectrum, d(alpha)
     trs-plot-convergence run_directory
 
 The viewer loads 3Dmol.js from a CDN when the page is opened.

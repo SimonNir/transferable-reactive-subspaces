@@ -4,7 +4,7 @@ Code for *Transferable Reactive Subspaces: Transferability of Reactive Motions E
 
 Transition-state (TS) optimization is expensive when the target method has no
 analytical gradient, as is the case for PNO-LCCSD(T) and for NEVPT2 in many
-programs. Each numerical gradient then takes 2(3N − 6) + 1 single-point
+programs. Each numerical gradient then takes $2(3N - 6) + 1$ single-point
 energies. In the paper, we show that different electronic structure methods
 often agree on the main nuclear motions of a reaction, even when their pathways
 differ. This package uses that agreement: it takes the motions from an
@@ -15,11 +15,12 @@ along them.
 
 1. Align the frames of a surrogate IRC (or NEB path) and compute their principal
    components.
-2. Keep the components whose amplitude is at least a fraction `α` of the largest,
-   `σ_k/σ_1 ≥ α`. This sets the dimension `d`. The surrogate Hessian is then used
-   to rotate them into directions with well-defined curvatures.
-3. Compute the target-level gradient by central differences along all `d`
-   directions, which takes `2d + 1` single points.
+2. Keep the components whose amplitude is at least a fraction $\alpha$ of the largest,
+   $\sigma_k/\sigma_1 \ge \alpha$. This sets the dimension $d$. In the code,
+   $\alpha$ is the setting `alpha`. The surrogate Hessian is then used to rotate them
+   into directions with well-defined curvatures.
+3. Compute the target-level gradient by central differences along all $d$
+   directions, which takes $2d + 1$ single points.
 4. Pass this gradient to a TS optimizer and repeat until it converges.
 
 The method is described in more detail in [docs/method.md](docs/method.md), and
@@ -44,7 +45,7 @@ pip install "trs[pyscf,viz] @ git+https://github.com/SimonNir/transferable-react
 The package is imported as `trs`. It is not on PyPI; `pip install trs` installs
 an unrelated package.
 
-Requires Python ≥ 3.10, NumPy < 2.4, SciPy, scikit-learn and geomeTRIC 1.1.1.
+Requires Python >= 3.10, NumPy < 2.4, SciPy, scikit-learn and geomeTRIC 1.1.1.
 Single points come from PySCF (installed as an extra), ORCA or Molpro, run
 locally or as SLURM job arrays.
 
@@ -99,7 +100,7 @@ Then write a `config.py` like the examples and run `trs-run config.py`; see
 
 ```bash
 trs-view-modes examples/claisen_d14/config.py --kind trs     # HTML, arrow keys step through modes
-trs-subspace-map examples/claisen_d14/config.py              # amplitude spectrum and d(α)
+trs-subspace-map examples/claisen_d14/config.py              # amplitude spectrum and d(alpha)
 trs-plot-convergence path/to/run_directory
 ```
 
@@ -107,7 +108,7 @@ trs-plot-convergence path/to/run_directory
 
 | Module | Content |
 |---|---|
-| `trs.subspace` | path PCA, `d(α)`, `W`, curvatures; Hessian-mode control basis |
+| `trs.subspace` | path PCA, $d(\alpha)$, $W$, curvatures; Hessian-mode control basis |
 | `trs.fd` | finite-difference steps, stencils, and the screen and repair for PNO energy jumps |
 | `trs.gradient`, `trs.execution` | subspace gradient; local or SLURM single points with warm starts and resume |
 | `trs.backends` | PySCF, ORCA, Molpro |
